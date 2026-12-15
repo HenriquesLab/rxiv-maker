@@ -92,7 +92,9 @@ def get_custom_pdf_filename(yaml_metadata: dict[str, Any]) -> str:
     lead_author_clean = re.sub(r"\\?&", " and ", _strip_accents(lead_author))
     lead_author_clean = re.sub(r"[\\{}]", "", lead_author_clean)
     lead_author_clean = re.sub(r"\s+", " ", lead_author_clean).strip()
-    lead_author_clean = lead_author_clean.lower().replace(" ", "_").replace(".", "")
+    lead_author_clean = lead_author_clean.lower().replace(".", "")
+    # Any other run of unsafe characters (commas, apostrophes, spaces) becomes one underscore.
+    lead_author_clean = re.sub(r"[^a-z0-9-]+", "_", lead_author_clean).strip("_") or "unknown"
 
     # Generate filename: year__lead_author_et_al__rxiv.pdf
     filename = f"{year}__{lead_author_clean}_et_al__rxiv.pdf"

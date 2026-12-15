@@ -170,6 +170,9 @@ class TestUtils:
             "{van Dijk}": "2026__van_dijk_et_al__rxiv.pdf",
             "Smith": "2026__smith_et_al__rxiv.pdf",
             "García-López": "2026__garcia-lopez_et_al__rxiv.pdf",
+            "Gonçalves, Sequeira \\& Cunha": "2026__goncalves_sequeira_and_cunha_et_al__rxiv.pdf",
+            "O'Brien": "2026__o_brien_et_al__rxiv.pdf",
+            "J. Smith": "2026__j_smith_et_al__rxiv.pdf",
         }
         for author, expected in cases.items():
             yaml_metadata = {"date": "2026-01-01", "title": {"lead_author": author}}
