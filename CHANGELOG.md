@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.25.6] - 2026-12-15
+
+### Fixed
+- PDF and DOCX filenames no longer keep commas from `lead_author`. A lead
+  author such as `Gonçalves, Sequeira \& Cunha` now gives
+  `2026__goncalves_sequeira_and_cunha_et_al__rxiv.pdf`; any run of characters
+  other than letters, digits and hyphens becomes one underscore.
+
 ## [1.25.5] - 2026-10-28
 
 ### Changed
