@@ -651,7 +651,7 @@ This research presents breakthrough findings.
         copied_pdf = copy_pdf_to_manuscript_folder(str(output_dir), yaml_metadata)
 
         # Should clean special characters appropriately (accents transliterated to ASCII)
-        expected_pdf_name = "2025__garcia-lopez_o'connor_et_al__rxiv.pdf"
+        expected_pdf_name = "2025__garcia-lopez_o_connor_et_al__rxiv.pdf"
         expected_pdf_path = manuscript_dir / expected_pdf_name
 
         assert copied_pdf.resolve() == expected_pdf_path.resolve()
