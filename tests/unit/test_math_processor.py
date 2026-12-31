@@ -269,6 +269,25 @@ class TestEdgeCases:
         # Escaped dollars should not be protected as math
         assert len(protected_math) == 0 or "\\$" not in protected_math.values()
 
+    def test_escaped_dollars_are_no_maths(self):
+        r"""A dollar written as ``\$`` neither opens nor closes an expression."""
+        protected_content, protected_math = protect_math_expressions(r"from \$5 to \$6 at $x^2$")
+
+        assert list(protected_math.values()) == ["$x^2$"]
+        assert protected_content.startswith(r"from \$5 to \$6 at XXPROTECTEDMATHXX")
+
+    def test_escaped_dollars_inside_math(self):
+        r"""An expression may hold a ``\$`` of its own."""
+        _, protected_math = protect_math_expressions(r"so $x = \$5$ here")
+
+        assert list(protected_math.values()) == [r"$x = \$5$"]
+
+    def test_math_following_a_line_break(self):
+        r"""The backslashes of a ``\\`` line break do not escape the dollar after them."""
+        _, protected_math = protect_math_expressions(r"one\\$x$")
+
+        assert list(protected_math.values()) == ["$x$"]
+
     def test_very_long_math_expression(self):
         """Test handling of very long math expressions."""
         long_math = "$" + "x + " * 1000 + "y$"

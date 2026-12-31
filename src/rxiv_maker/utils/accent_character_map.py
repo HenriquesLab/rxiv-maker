@@ -34,8 +34,12 @@ COMBINING_MARKS: Dict[str, str] = {
     "r": "\u030a",  # ring above
 }
 
-# Matches \'{c}, \"{a}, \v{s}, and the brace-wrapped {\'{c}} variant.
-_ACCENT_BRACED = re.compile(r"\{?\\([\'`^\"~=.uvHckr])\{(\\i|\\j|[A-Za-z])\}\}?")
+# Matches \'{c}, \"{a} and \v{s}, the same without braces (\'c, \"a, \v s), and each of
+# these wrapped in braces: {\'{c}}, {\"a}, {\v s}.
+_ACCENT = re.compile(
+    r"(\{)?\\(?:([\'`^\"~=.])|([uvHckr])(?:\s+|(?=\{)))"  # accent
+    r"(?:\{(\\i|\\j|[A-Za-z])\}|(\\[ij](?![A-Za-z])|[A-Za-z]))(?(1)\})"  # letter
+)
 
 # LaTeX accent commands to Unicode character mapping
 # Handles both with and without backslashes (BibTeX parser may strip them)
@@ -151,6 +155,18 @@ ACCENT_MAP: Dict[str, str] = {
     "\\c{c}": "ç",
     "{\\c{c}}": "ç",
     "{\\c{ç}}": "ç",
+    # Letters of their own (ø, ß, ł, å, æ, œ)
+    "{\\o}": "ø",
+    "{\\O}": "Ø",
+    "{\\ss}": "ß",
+    "{\\l}": "ł",
+    "{\\L}": "Ł",
+    "{\\aa}": "å",
+    "{\\AA}": "Å",
+    "{\\ae}": "æ",
+    "{\\AE}": "Æ",
+    "{\\oe}": "œ",
+    "{\\OE}": "Œ",
 }
 
 
@@ -173,24 +189,28 @@ def clean_latex_accents(text: str) -> str:
     """
     for latex_cmd, unicode_char in ACCENT_MAP.items():
         text = text.replace(latex_cmd, unicode_char)
-    return _apply_braced_accents(text)
+    return _apply_general_accents(text)
 
 
-def _apply_braced_accents(text: str) -> str:
-    r"""Convert the general ``\X{letter}`` accent form to composed Unicode.
+def _apply_general_accents(text: str) -> str:
+    r"""Convert the general accent forms ``\X{letter}`` and ``\X letter`` to composed Unicode.
 
-    The literal ACCENT_MAP cannot enumerate every accent/letter pair, and the
-    braced form is what BibTeX files normally carry. Compose the letter with the
-    matching combining mark and normalise, so ``\'{c}`` becomes ``ć``.
+    The literal ACCENT_MAP cannot enumerate every accent/letter pair. Compose the
+    letter with the matching combining mark and normalise, so ``\'{c}`` becomes ``ć``
+    and ``{\v C}`` becomes ``Č``.
     """
 
     def replace(match: re.Match) -> str:
-        accent, letter = match.group(1), match.group(2)
+        _, sign, name, braced_letter, plain_letter = match.groups()
+        accent, letter = sign or name, braced_letter or plain_letter
         # Dotless i/j take the accent on the plain letter.
         letter = {"\\i": "i", "\\j": "j"}.get(letter, letter)
         mark = COMBINING_MARKS.get(accent)
         if mark is None:
             return match.group(0)
-        return unicodedata.normalize("NFC", letter + mark)
+        composed = unicodedata.normalize("NFC", letter + mark)
+        if plain_letter and len(composed) > 1:
+            return match.group(0)  # No such letter: an escaped quotation mark, as in \"Kites\"
+        return composed
 
-    return _ACCENT_BRACED.sub(replace, text)
+    return _ACCENT.sub(replace, text)

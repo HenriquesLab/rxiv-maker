@@ -1,6 +1,7 @@
 """Build manager for rxiv-maker PDF generation pipeline using local execution only."""
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -468,6 +469,20 @@ class BuildManager:
                 self.performance_tracker.end_operation("latex_compilation", metadata={"error": str(e)})
             return False
 
+    def _warn_about_lost_characters(self, log_file: Path) -> None:
+        """Warn about characters that pdflatex left out of the PDF.
+
+        pdflatex only notes them in its log, so a lost minus sign turns -5 into 5 unseen.
+        """
+        if not log_file.exists():
+            return
+        log_text = log_file.read_text(encoding="utf-8", errors="replace")
+        lost = re.findall(r"Unicode character (.*?\(U\+[0-9A-F]+\))", log_text)
+        # TikZ measures text in nullfont, which has no characters and prints nothing
+        lost += re.findall(r"Missing character: There is no (.+?) in font (?!nullfont)", log_text)
+        if lost:
+            self.log(f"Characters missing from the PDF: {', '.join(dict.fromkeys(lost))}", "WARNING")
+
     def _compile_latex_local(self) -> bool:
         """Compile LaTeX using local pdflatex installation."""
         tex_file = self.output_tex
@@ -581,6 +596,7 @@ class BuildManager:
                 # Check if PDF was generated successfully regardless of return code
                 if pdf_file.exists():
                     self.log(f"PDF generated successfully: {pdf_file}", "INFO")
+                    self._warn_about_lost_characters(tex_file.with_suffix(".log"))
                     if result.returncode != 0:
                         self.log("PDF generated despite LaTeX warnings/errors", "VERBOSE_WARNING")
                         if result.stderr and self.verbose:

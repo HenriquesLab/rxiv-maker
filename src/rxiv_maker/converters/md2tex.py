@@ -40,6 +40,7 @@ from .supplementary_video_processor import (
 from .table_processor import convert_table_references_to_latex, convert_tables_to_latex
 from .text_formatters import (
     convert_subscript_superscript_to_latex,
+    escape_prose,
     escape_special_characters,
     find_and_replace_python_color,
     process_code_spans,
@@ -233,6 +234,9 @@ def convert_markdown_to_latex(
 
     # Restore protected content
     content = _restore_protected_content(content, protected_tables, protected_verbatim_content)
+
+    # Tables are back, so their captions are covered; maths and tex blocks are still protected
+    content = escape_prose(content)
 
     # Finally restore mathematical expressions
     content = restore_math_expressions(content, protected_math)
@@ -463,7 +467,7 @@ def _process_tables_with_protection(
         return placeholder
 
     # Protect all LaTeX table environments
-    for env in ["table", "sidewaystable", "stable"]:
+    for env in ["table", "sidewaystable", "stable", "ssidewaystable"]:
         pattern = rf"\\begin\{{{env}\*?\}}.*?\\end\{{{env}\*?\}}"
         table_processed_content = re.sub(pattern, protect_latex_table, table_processed_content, flags=re.DOTALL)
 

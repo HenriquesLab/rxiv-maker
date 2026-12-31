@@ -10,6 +10,7 @@ from pathlib import Path
 try:
     from .. import __version__
     from ..converters.md2tex import extract_content_sections
+    from ..converters.text_formatters import escape_prose
     from .author_processor import (
         generate_authors_and_affiliations,
         generate_corresponding_authors,
@@ -18,6 +19,7 @@ try:
 except ImportError:
     # Fallback for when run as script
     from ..converters.md2tex import extract_content_sections
+    from ..converters.text_formatters import escape_prose
     from .author_processor import (
         generate_authors_and_affiliations,
         generate_corresponding_authors,
@@ -122,7 +124,7 @@ def generate_supplementary_cover_page(yaml_metadata):
 \\vspace{{3cm}}
 
 % Main title section
-{{\\Huge\\textbf{{{long_title}}}}}
+{{\\Huge\\textbf{{{escape_prose(long_title)}}}}}
 
 \\vspace{{\\fill}}
 
@@ -142,6 +144,7 @@ def generate_supplementary_cover_page(yaml_metadata):
 def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=None):
     """Generate Supplementary.tex file from supplementary markdown."""
     from ..converters.md2tex import convert_markdown_to_latex
+    from ..utils.docx_helpers import remove_yaml_header
 
     supplementary_md = find_supplementary_md(manuscript_path)
     if not supplementary_md:
@@ -156,10 +159,17 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
         supplementary_content = f.read()
 
     # Parse and separate content into sections
-    sections = parse_supplementary_sections(supplementary_content)
+    sections = parse_supplementary_sections(remove_yaml_header(supplementary_content))
 
     # Get citation style from metadata (default to "numbered")
     citation_style = yaml_metadata.get("citation_style", "numbered") if yaml_metadata else "numbered"
+
+    # Convert what comes before the sections, except the title that the cover page prints
+    opening = re.sub(
+        r"^# Supplementary Information[ \t]*$", "", sections["opening"], flags=re.MULTILINE | re.IGNORECASE
+    )
+    opening = re.sub(r"^## (.+)$", r"\\section*{\1}", opening, flags=re.MULTILINE)
+    opening_latex = convert_markdown_to_latex(opening, is_supplementary=True, citation_style=citation_style).strip()
 
     # Convert each section to LaTeX separately
     tables_latex = ""
@@ -215,6 +225,8 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
     order = sections.get("order") or []
     order = order + [k for k in ("tables", "notes", "figures") if k not in order]
     supplementary_latex = "\n".join(parts[k] for k in order)
+    if opening_latex:
+        supplementary_latex = f"{opening_latex}\n\n{supplementary_latex}"
 
     # Set up supplementary figure and table environment and numbering
     supplementary_setup = """% Setup for supplementary figures and tables
@@ -445,7 +457,7 @@ def process_template_replacements(template_content, yaml_metadata, article_md, o
                     break
         elif isinstance(yaml_metadata["title"], str):
             long_title = yaml_metadata["title"]
-    txt = f"\\title{{{long_title}}}\n"
+    txt = f"\\title{{{escape_prose(long_title)}}}\n"
     template_content = template_content.replace("<PY-RPL:LONG-TITLE-STR>", txt)
 
     # Process short title
@@ -462,7 +474,7 @@ def process_template_replacements(template_content, yaml_metadata, article_md, o
             short_title = (
                 yaml_metadata["title"][:50] + "..." if len(yaml_metadata["title"]) > 50 else yaml_metadata["title"]
             )
-    txt = f"\\shorttitle{{{short_title}}}\n"
+    txt = f"\\shorttitle{{{escape_prose(short_title)}}}\n"
     template_content = template_content.replace("<PY-RPL:SHORT-TITLE-STR>", txt)
 
     # Generate authors and affiliations dynamically
@@ -605,7 +617,7 @@ def process_template_replacements(template_content, yaml_metadata, article_md, o
         if section_key not in standard_sections and section_content.strip():
             # Add section header using the original title
             section_title = section_titles.get(section_key, section_key.replace("_", " ").title())
-            custom_section_with_header = f"\\section*{{{section_title}}}\n\n{section_content}"
+            custom_section_with_header = f"\\section*{{{escape_prose(section_title)}}}\n\n{section_content}"
             custom_sections.append(custom_section_with_header)
 
     # Add all custom sections to the main section
@@ -764,15 +776,18 @@ def parse_supplementary_sections(content):
     - ## Supplementary Notes
     - ## Supplementary Figures
 
+    Whatever comes before the first of these headers, for example an introduction or
+    a "## Supplementary Methods" section, is the opening.
+
     Returns:
-        dict: Dictionary with 'tables', 'notes', and 'figures' keys, plus 'order',
-        the section keys in the order their headers appear
+        dict: Dictionary with 'opening', 'tables', 'notes', and 'figures' keys, plus
+        'order', the section keys in the order their headers appear
     """
-    sections = {"tables": "", "notes": "", "figures": "", "order": []}
+    sections = {"opening": "", "tables": "", "notes": "", "figures": "", "order": []}
 
     # Split content by lines
     lines = content.split("\n")
-    current_section = None
+    current_section = "opening"
     section_content: list[str] = []
 
     for line in lines:

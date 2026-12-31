@@ -14,10 +14,101 @@ import re
 from pathlib import Path
 from typing import Optional
 
+from ..converters.comment_processor import filter_latex_comments
 from ..converters.python_executor import PythonExecutor, get_python_executor
 from ..core.logging_config import get_logger
 
 logger = get_logger()
+
+# Patterns for the arguments of a LaTeX command, once _typesets_nothing has replaced
+# each {group} by a null character
+_OPTIONAL = r"(?:\s*\[[^\]]*\])*"
+_NAME = r"\s*(?:\0|\\csname(?:(?!\\endcsname).)*\\endcsname|\\[A-Za-z@]+)"
+_SIZE = r"\s*=?\s*-?[\d.]*\s*(?:(?:pt|mm|cm|in|ex|em|bp|pc|fil+)\b|\\[A-Za-z@]+)?"
+
+
+def _silent_commands(argument_count: int, names: str) -> str:
+    """Return a pattern for commands that take so many arguments and typeset nothing.
+
+    The names are separated by spaces and may themselves be patterns.
+    """
+    arguments = f"{_OPTIONAL}{_NAME}" + rf"{_OPTIONAL}\s*\0" * (argument_count - 1) + _OPTIONAL
+    return rf"\\(?:{'|'.join(names.split())})(?![A-Za-z@])\*?" + (arguments if argument_count else "")
+
+
+_SILENT_CODE = re.compile(
+    "|".join(
+        [
+            _silent_commands(
+                0,
+                "makeatletter makeatother begingroup endgroup expandafter global long protected relax "
+                "clearpage cleardoublepage newpage (?:no)?pagebreak(?:\\[\\d\\])? FloatBarrier onecolumn twocolumn "
+                "raggedbottom flushbottom raggedright centering sloppy noindent smallskip medskip bigskip vfill "
+                "singlespacing onehalfspacing doublespacing linenumbers nolinenumbers restoregeometry appendix phantomsection "
+                "tiny scriptsize footnotesize small normalsize large Large LARGE huge Huge normalfont selectfont",
+            ),
+            _silent_commands(
+                1,
+                "newcounter stepcounter newlength newif geometry newgeometry pagestyle thispagestyle pagenumbering "
+                "vspace hspace enlargethispage linespread setstretch color captionsetup hypersetup sisetup lstset "
+                "tikzset setlist graphicspath hyphenation",
+            ),
+            _silent_commands(
+                2,
+                "newcommand renewcommand providecommand DeclareRobustCommand DeclareMathOperator "
+                "DeclareUnicodeCharacter newunicodechar @namedef @addtoreset setcounter addtocounter setlength "
+                "addtolength counterwithin counterwithout numberwithin colorlet newcolumntype newtheorem fontsize "
+                "titleformat\\*",
+            ),
+            _silent_commands(
+                3,
+                "newenvironment renewenvironment NewDocumentCommand RenewDocumentCommand ProvideDocumentCommand "
+                "DeclareDocumentCommand definecolor crefname Crefname addcontentsline",
+            ),
+            _silent_commands(4, "titlespacing NewDocumentEnvironment RenewDocumentEnvironment"),
+            _silent_commands(5, "titleformat"),
+            rf"\\[gex]?def{_NAME}[^\0]*\0",
+            rf"\\let{_NAME}\s*=?{_NAME}",
+            r"\\(?:parindent|parskip|baselineskip|tabcolsep|columnsep|fboxsep|fboxrule|arrayrulewidth|floatsep"
+            r"|textfloatsep|intextsep|abovecaptionskip|belowcaptionskip|abovedisplayskip|belowdisplayskip"
+            r"|emergencystretch|tolerance|hyphenpenalty|widowpenalty|clubpenalty|looseness|vskip|hskip|penalty)"
+            rf"(?![A-Za-z@]){_SIZE}(?:\s*(?:plus|minus){_SIZE})*",
+        ]
+    ),
+    flags=re.DOTALL,
+)
+
+
+# A macro defined in the block: its name, its parameters and its body without {groups}
+_DEFINITION = re.compile(
+    r"\\(?:[gex]?def|(?:new|renew|provide)command\*?)\s*(\\[A-Za-z@]+)\s*((?:#\d)*|\[\d\])\s*\{([^{}]*)\}"
+)
+
+
+def _typesets_nothing(code: str) -> bool:
+    r"""Tell whether LaTeX code only defines macros or sets layout.
+
+    Every command has to be known to print nothing, so code in doubt counts as visible.
+    A macro that the block defines may be used in it if its own body prints nothing.
+    """
+    code = re.sub(r"\\[{}]", "printed brace", filter_latex_comments(code))
+    code = re.sub(r"(command\*?\s*)\{(\\[A-Za-z@]+)\}", r"\1\2", code)
+    silent_macros = []
+    while (shorter := re.sub(r"\{[^{}]*\}", "\0", code)) != code:
+        for name, parameters, body in _DEFINITION.findall(code):
+            if not _SILENT_CODE.sub("", body).strip():
+                count = parameters.count("#") or int(parameters.strip("[]") or 0)
+                silent_macros.append(rf"{re.escape(name)}(?![A-Za-z@])" + r"\s*\0" * count)
+        code = shorter
+    code = _SILENT_CODE.sub("", code)
+    for macro in silent_macros:
+        code = re.sub(macro, "", code)
+    return not code.strip()
+
+
+def _is_in_code_listing(markdown: str, position: int) -> bool:
+    """Tell whether a position lies between the ``` lines of a code listing."""
+    return len(re.findall(r"^\s*```", markdown[:position], flags=re.MULTILINE)) % 2 == 1
 
 
 class MarkdownPreprocessor:
@@ -149,11 +240,38 @@ class MarkdownPreprocessor:
 
         return result
 
+    def _drop_silent_tex_blocks(self, markdown: str) -> str:
+        """Remove the {{tex:...}} blocks that only define macros or set layout.
+
+        Args:
+            markdown: Markdown content
+
+        Returns:
+            Markdown without the {{tex:...}} blocks that typeset nothing
+        """
+        kept = []
+        position = 0
+        for opening in re.finditer(r"^\{\{tex:", markdown, flags=re.MULTILINE):
+            # The block ends where its braces balance, as in the PDF pipeline
+            depth = 0
+            for brace in re.compile(r"[{}]").finditer(markdown, opening.start()):
+                depth += 1 if brace.group() == "{" else -1
+                if depth == 0:
+                    break
+            else:
+                continue
+            code = markdown[opening.end() : brace.end() - 2]
+            if _typesets_nothing(code) and not _is_in_code_listing(markdown, opening.start()):
+                kept.append(markdown[position : opening.start()])
+                position = brace.end()
+        return "".join(kept) + markdown[position:]
+
     def _strip_tex_blocks_for_docx(self, markdown: str) -> str:
         """Convert {{tex:...}} blocks for DOCX output with visible note.
 
         For DOCX, we can't execute raw LaTeX, so we keep the block visible
-        with a note indicating it cannot be converted.
+        with a note indicating it cannot be converted. A block that typesets
+        nothing is left out.
 
         Args:
             markdown: Markdown content
@@ -161,15 +279,21 @@ class MarkdownPreprocessor:
         Returns:
             Markdown with {{tex:...}} blocks replaced with formatted notes
         """
+        markdown = self._drop_silent_tex_blocks(markdown)
+
         # Pattern to match {{tex: ... }} blocks
         # Only match {{tex: at start of line to avoid matching inline mentions in backticks
         # Match until we find }} on its own line (after newline)
         # This prevents matching }} inside LaTeX code like {\textbf{...}}
+        # Stop at the next {{tex:, so that a block on one line does not run on to the end of a later one
         # Use MULTILINE for ^ to match line starts, DOTALL so . matches newlines
-        pattern = r"^\{\{tex:(.*?)\n\s*\}\}"
+        pattern = r"^\{\{tex:((?:(?!^\{\{tex:).)*?)\n\s*\}\}"
 
         def handle_tex_block(match: re.Match) -> str:
             """Handle LaTeX block for DOCX export - keep visible with note."""
+            if _is_in_code_listing(markdown, match.start()):
+                return match.group(0)
+
             tex_content = match.group(1).strip()
 
             # Only process multi-line blocks (those with newlines)

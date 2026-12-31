@@ -2,6 +2,7 @@
 
 import unittest
 
+from rxiv_maker.converters.md2tex import convert_markdown_to_latex
 from rxiv_maker.converters.table_processor import (
     convert_tables_to_latex,
     generate_latex_table,
@@ -119,6 +120,33 @@ class TestTableRotation(unittest.TestCase):
         self.assertIn("\\begin{table*}[!ht]", result)
         # Should still have rotation
         self.assertIn("\\rotatebox{90}{%", result)
+
+    def test_no_stray_percent_beside_a_rotated_table(self):
+        """The % that ends a line of LaTeX is not turned into a printed percent sign."""
+        markdown = "| Toy | Mass |\n|---|---|\n| kite | 5 |\n\n{#table:toys rotate=90} **Toys.** By mass.\n"
+
+        main_text = convert_markdown_to_latex(markdown, is_supplementary=False)
+        self.assertIn("\\rotatebox{90}{%\n", main_text)
+        self.assertNotIn("\\%", main_text)
+
+        supplementary = convert_markdown_to_latex(markdown, is_supplementary=True)
+        self.assertIn("\\begin{ssidewaystable}", supplementary)
+        self.assertNotIn("\\%", supplementary)
+
+    def test_supplementary_table_is_turned_once(self):
+        """The ssidewaystable environment already turns the table and its caption."""
+        result = generate_latex_table(["Toy"], [["kite"]], "Toys", rotation_angle=90, is_supplementary=True)
+
+        self.assertIn("\\begin{ssidewaystable}", result)
+        self.assertNotIn("\\rotatebox", result)
+
+    def test_supplementary_table_is_final_once_rotated(self):
+        """Text formatting that runs after the table conversion leaves the table alone."""
+        markdown = "| Toy | Mass |\n|---|---|\n| kite | ~5 to ~6 |\n\n{#stable:toys rotate=90} **Toys.** By mass.\n"
+
+        table = convert_tables_to_latex(markdown, is_supplementary=True).strip()
+        self.assertIn("\\~{}5 to \\~{}6", table)
+        self.assertIn(table, convert_markdown_to_latex(markdown, is_supplementary=True))
 
 
 if __name__ == "__main__":

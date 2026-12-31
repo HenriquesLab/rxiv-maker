@@ -1,5 +1,7 @@
 """Tests for DOCX helper utilities."""
 
+import pytest
+
 from rxiv_maker.utils.bibliography_parser import BibEntry
 from rxiv_maker.utils.docx_helpers import (
     clean_latex_commands,
@@ -150,6 +152,41 @@ class TestCleanLatexCommands:
         result = clean_latex_commands(text)
         # Trailing whitespace is stripped
         assert result == "Text with bold and italic and"
+
+
+class TestAccentsInNames:
+    """BibTeX files write the same accent in several ways."""
+
+    @pytest.mark.parametrize(
+        "name, shown",
+        [
+            pytest.param(r"{\v C}apek", "Čapek", id="space, wrapped"),
+            pytest.param(r"{\v{C}}apek", "Čapek", id="braces, wrapped"),
+            pytest.param(r"\v{C}apek", "Čapek", id="braces"),
+            pytest.param(r"\v Capek", "Čapek", id="space"),
+            pytest.param(r"Dvo{\v r}{\'a}k", "Dvořák", id="two accents"),
+            pytest.param(r"Fran{\c c}ois", "François", id="cedilla"),
+            pytest.param(r"{\"O}zkan", "Özkan", id="capital with umlaut"),
+            pytest.param(r"Luk\'ac", "Lukác", id="sign without braces"),
+            pytest.param(r"Popovi{\'c}", "Popović", id="sign, wrapped"),
+            pytest.param(r"Garc{\'\i}a", "García", id="dotless i"),
+            pytest.param(r"{Dvo\v{r}}ova", "Dvořova", id="protected syllable"),
+            pytest.param(r"S{\o}ren Wei{\ss} Ko{\l}o", "Søren Weiß Koło", id="letters of their own"),
+            pytest.param(r"\vec{x} and \cite{kite}", "x and", id="other commands"),
+            pytest.param(r"The \"kite\" effect", 'The "kite" effect', id="escaped quotation marks"),
+        ],
+    )
+    def test_accent_becomes_the_letter(self, name, shown):
+        assert clean_latex_commands(name) == shown
+
+    def test_bibliography_entry(self):
+        fields = {
+            "author": r"{\v C}apek, Karel and Ada {\v S}t{\v e}p",
+            "year": "1999",
+            "title": r"Kites in {\v C}esko",
+        }
+        entry = BibEntry(key="capek_1999", entry_type="article", fields=fields, raw="")
+        assert format_bibliography_entry(entry).startswith("Čapek, Karel and Štěp, Ada (1999). Kites in Česko.")
 
 
 class TestTruncateText:

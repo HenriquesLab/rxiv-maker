@@ -221,6 +221,9 @@ def create_latex_figure_environment(
     # ---------- caption markdown -> LaTeX ----------
     processed_caption = re.sub(r"\*\*([^*]+)\*\*", r"\\textbf{\1}", caption)
     processed_caption = re.sub(r"\*([^*]+)\*", r"\\textit{\1}", processed_caption)
+    # A line that starts with % is left as a comment later on. On the last line that
+    # would also comment out the closing brace of the caption, so escape it there.
+    processed_caption = re.sub(r"^%(?=.*\Z)", r"\\%", processed_caption, flags=re.MULTILINE)
 
     # ---------- placement sanitizers ----------
     def _strip_br(s: Optional[str]) -> str:

@@ -482,3 +482,60 @@ def test_parse_supplementary_sections_records_header_order():
     assert sections["notes"].strip() == "note"
     legacy = parse_supplementary_sections("## Supplementary Tables\nt\n## Supplementary Notes\nn\n")
     assert legacy["order"] == ["tables", "notes"]
+
+
+class TestSupplementaryOpening:
+    """What comes before the first known supplementary section reaches the output."""
+
+    TABLES = "## Supplementary Tables\n\n| Toy |\n|---|\n| kite |\n"
+
+    @staticmethod
+    def convert(folder, supplementary):
+        """Return the generated Supplementary.tex for the given Markdown."""
+        from rxiv_maker.processors.template_processor import generate_supplementary_tex
+
+        (folder / "02_SUPPLEMENTARY_INFO.md").write_text(supplementary, encoding="utf-8")
+        generate_supplementary_tex(folder, {"title": "Kites"}, str(folder))
+        return (folder / "Supplementary.tex").read_text(encoding="utf-8")
+
+    def test_introduction_is_kept_and_comes_first(self, tmp_path):
+        """An introduction is converted like any other part and opens the document."""
+        output = self.convert(tmp_path, f"Kites flew at 5% of **all** sites.\n\n{self.TABLES}")
+
+        assert "Kites flew at 5\\% of \\textbf{all} sites." in output
+        assert output.index("Kites flew") < output.index("\\begin{stable}")
+
+    def test_section_with_an_unknown_name_is_kept(self, tmp_path):
+        """The default template starts with methods, which is not one of the known sections."""
+        output = self.convert(tmp_path, f"## Supplementary Methods\n\nWe flew kites.\n\n{self.TABLES}")
+
+        assert "\\section*{Supplementary Methods}" in output
+        assert output.index("We flew kites.") < output.index("\\begin{stable}")
+
+    @pytest.mark.parametrize("known_first", [False, True], ids=["before the known ones", "after the known ones"])
+    def test_several_sections_with_italics(self, tmp_path, known_first):
+        """The star of ``\\section*`` used to pair up with the next one as italics."""
+        others = "## Methods\n\nWe *flew* kites.\n\n## Results\n\nThey flew.\n\n"
+        output = self.convert(tmp_path, f"{self.TABLES}\n{others}" if known_first else others + self.TABLES)
+
+        assert "\\section*{Methods}\n\nWe \\textit{flew} kites." in output
+        assert "\\section*{Results}\n\nThey flew." in output
+
+    def test_file_without_known_sections_is_kept(self, tmp_path):
+        """The minimal template has no section headings at all."""
+        output = self.convert(tmp_path, "# Supplementary Information\n\nWe flew kites.\n")
+
+        assert "We flew kites." in output
+
+    @pytest.mark.parametrize(
+        "opening",
+        [
+            pytest.param("\n\n", id="blank lines"),
+            pytest.param("# Supplementary Information\n\n", id="title"),
+            pytest.param("<!-- to do -->\n\n# Supplementary Information\n\n", id="comment and title"),
+            pytest.param("---\ntitle: Kites\n---\n\n", id="metadata"),
+        ],
+    )
+    def test_opening_without_content_adds_nothing(self, tmp_path, opening):
+        """The cover page already prints the title, and comments are never printed."""
+        assert self.convert(tmp_path, opening + self.TABLES) == self.convert(tmp_path, self.TABLES)

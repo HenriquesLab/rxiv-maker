@@ -33,8 +33,9 @@ def protect_math_expressions(
     content = re.sub(r"\$\$.*?\$\$", protect_math, content, flags=re.DOTALL)
 
     # Protect inline math ($...$)
-    # Use negative lookbehind/lookahead to avoid matching display math delimiters
-    content = re.sub(r"(?<!\$)\$(?!\$)([^$\n]+?)(?<!\$)\$(?!\$)", protect_math, content)
+    # Use negative lookbehind/lookahead to avoid matching display math delimiters.
+    # A dollar escaped as \$ is text, so it neither opens nor closes an expression.
+    content = re.sub(r"(?<!\$)(?<!(?<!\\)\\)\$(?!\$)((?:\\.|[^$\\\n])+?)\$(?!\$)", protect_math, content)
 
     return content, protected_math
 

@@ -32,3 +32,17 @@ def test_latex_table_renders_to_png():
 
     width, height = Image.open(str(png)).size
     assert width > 50 and height > 20
+
+
+def test_latex_table_image_keeps_unicode_characters():
+    """The minus sign used to vanish from the image, because nothing declared it."""
+    from PIL import Image
+
+    def width(cell: str) -> int:
+        table = f"\\begin{{tabular}}{{l}}\n{cell} \\\\\n\\end{{tabular}}"
+        png = DocxWriter._render_tex_table_to_image(DocxWriter.__new__(DocxWriter), table)
+        assert png is not None
+        return Image.open(str(png)).size[0]
+
+    assert width("−4.71") > width("4.71")
+    assert width("ρ ≤ 10⁻⁵ m²") > width("10 m²")
