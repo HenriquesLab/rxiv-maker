@@ -1,10 +1,13 @@
 """Unit tests for figure processor module."""
 
+import pytest
+
 from rxiv_maker.converters.figure_processor import (
     convert_figure_references_to_latex,
     convert_figures_to_latex,
     create_latex_figure_environment,
 )
+from rxiv_maker.converters.md2tex import convert_markdown_to_latex
 
 
 class TestConvertFigureReferencesToLatex:
@@ -143,6 +146,25 @@ class TestConvertFiguresToLatex:
         # Should escape special LaTeX characters
         assert r"\&" in result or "Caption with" in result
         assert r"\%" in result or "characters" in result
+
+    @pytest.mark.parametrize("percent", ["%", r"\%"])
+    def test_percent_in_caption_is_escaped_once(self, percent):
+        r"""Both ``%`` and the common workaround ``\%`` print one percent sign."""
+        markdown = f"![](FIGURES/kite.png)\n{{#fig:kite}} **Kites ({percent}).** Seen in 95{percent} of trials."
+
+        assert r"\caption{\textbf{Kites (\%).} Seen in 95\% of trials.}" in convert_markdown_to_latex(markdown)
+
+    def test_percent_that_opens_the_last_caption_line(self):
+        """A caption wrapped just before a % still gets its closing brace."""
+        markdown = "![](FIGURES/kite.png)\n{#fig:kite} **Kites.** Seen in 95\n% of trials."
+
+        assert "Seen in 95\n\\% of trials.}" in convert_markdown_to_latex(markdown)
+
+    def test_commented_line_within_a_caption_stays_hidden(self):
+        """A line that starts with % is a comment in a caption, as it is in the text."""
+        markdown = "![](FIGURES/kite.png)\n{#fig:kite} **Kites.** Seen often\n% check this\nand by day."
+
+        assert "Seen often\n% check this\nand by day.}" in convert_markdown_to_latex(markdown)
 
     def test_multiple_figures(self):
         """Test multiple figures in same text."""

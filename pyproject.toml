@@ -322,6 +322,8 @@ extend-exclude = [
 extend-ignore-re = [
     # LaTeX commands and environments
     "\\\\[a-zA-Z]+",
+    # Unicode code points, such as {03BA}
+    "\\{[0-9A-F]{4}\\}",
     # File paths and URLs
     "[a-zA-Z0-9-_.]+\\.[a-zA-Z0-9]{2,}",
 ]

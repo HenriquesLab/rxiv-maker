@@ -11,6 +11,8 @@ The actual pdflatex -> png render is exercised in the integration suite (it need
 a LaTeX toolchain) and against the real manuscripts.
 """
 
+import pytest
+
 from rxiv_maker.exporters.docx_content_processor import (
     DocxContentProcessor,
     resolve_latex_citations,
@@ -78,6 +80,105 @@ class TestStripTexBlocksEmitsSentinel:
         # An inline mention must not be treated as a table.
         out = MarkdownPreprocessor().process(INLINE_TEX, target_format="docx")
         assert "<<TEX_TABLE_START>>" not in out
+
+
+def _word_content(markdown: str) -> list[str]:
+    """Return what the Word file shows: the words of a paragraph, the code of a listing."""
+    processed = MarkdownPreprocessor().process(markdown, target_format="docx")
+    sections = DocxContentProcessor().parse(processed, {})["sections"]
+    return [
+        "".join(run["text"] for run in section["runs"]) if "runs" in section else section["content"]
+        for section in sections
+    ]
+
+
+class TestBlocksThatTypesetNothing:
+    """Blocks that only define macros or set layout have nothing to show in Word."""
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            pytest.param(
+                "\\newcommand{\\kite}[1][red]{\\textbf{#1 kite}}\n"
+                "\\renewcommand*\\arraystretch{1.3}\n"
+                "\\providecommand\\bell{Bell}\n"
+                "\\newenvironment{toys}[1]{\\begin{center}#1}{\\end{center}}",
+                id="macros",
+            ),
+            pytest.param(
+                "\\makeatletter\n"
+                "\\long\\def\\kite#1{\\textbf{#1}}\n"
+                "\\let\\toy=\\kite\n"
+                "\\@namedef{u8:\\detokenize{−}}{\\ensuremath{-}}\n"
+                "\\expandafter\\gdef\\csname u8:\\detokenize{≤}\\endcsname{\\ensuremath{\\leq}}\n"
+                "\\makeatother",
+                id="plain definitions",
+            ),
+            pytest.param(
+                "\\DeclareUnicodeCharacter{2264}{\\ensuremath{\\leq}}\n"
+                "\\DeclareUnicodeCharacter{2265}{\\ensuremath{\\geq}}",
+                id="characters",
+            ),
+            pytest.param(
+                "\\def\\sign#1#2{\\expandafter\\gdef\\csname u8:\\detokenize{#1}\\endcsname{#2}}\n"
+                "\\sign{≤}{\\ensuremath{\\leq}}\\sign{−}{\\ensuremath{-}}",
+                id="characters through a helper",
+            ),
+            pytest.param(
+                "\\newcommand{\\sign}[2]{\\expandafter\\gdef\\csname u8:#1\\endcsname{#2}}\n"
+                "\\newcommand{\\tight}{\\setlength{\\parskip}{0pt}}\n"
+                "\\sign{≤}{\\ensuremath{\\leq}}\n\\tight",
+                id="new commands as helpers",
+            ),
+            pytest.param(
+                "\\setlength{\\parindent}{0pt}\n"
+                "\\addtolength\\parskip{1ex}\n"
+                "\\setcounter{figure}{0}\n"
+                "\\parskip=6pt plus 1pt minus 1pt\n"
+                "\\hyphenpenalty=1000",
+                id="lengths and counters",
+            ),
+            pytest.param(
+                "\\titlespacing*{\\section}{0pt}{1ex plus .2ex}{0.5ex}\n"
+                "\\titleformat{\\section}[block]{\\large\\bfseries}{\\thesection}{1em}{}\n"
+                "\\titleformat*{\\subsection}{\\itshape}\n"
+                "\\captionsetup[figure]{font=small}",
+                id="headings and captions",
+            ),
+            pytest.param("\\vspace*{-1ex}\n\\pagebreak[4]\n\\thispagestyle{empty}", id="page layout"),
+            pytest.param("% kites come first\n\\clearpage % and bells later", id="remarks"),
+            pytest.param("\\clearpage", id="single command"),
+        ],
+    )
+    def test_block_is_left_out(self, code):
+        assert _word_content(f"Before.\n\n{{{{tex:\n{code}\n}}}}\n\nAfter.\n") == ["Before.", "After."]
+        assert _word_content(f"Before.\n\n{{{{tex: {code}}}}}\n\nAfter.\n") == ["Before.", "After."]
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            pytest.param("\\begin{center}\nKites\n\\end{center}", id="environment"),
+            pytest.param("\\newcommand{\\kite}{Kite}\n\\kite{} and bell", id="macro and its use"),
+            pytest.param("\\def\\show#1{\\textbf{#1}}\n\\show{Kites}", id="helper that prints"),
+            pytest.param("\\def\\sign#1{\\gdef\\kite{#1}}\n\\sign{Kite}{and bell}", id="words after a helper"),
+            pytest.param("\\setlength{\\parindent}{0pt}\nKites fly.", id="setting and words"),
+            pytest.param("\\clearpage\n{\\small Kites}", id="group"),
+            pytest.param("\\newpage\n\\{\\}", id="printed braces"),
+            pytest.param("\\twocolumn[Kites]\n\\clearpage", id="wide heading"),
+        ],
+    )
+    def test_block_with_content_is_still_listed(self, code):
+        listing = "[LaTeX Content] (See PDF for proper rendering)"
+        assert _word_content(f"Before.\n\n{{{{tex:\n{code}\n}}}}\n\nAfter.\n") == ["Before.", listing, code, "After."]
+
+    def test_example_in_a_code_listing_is_kept(self):
+        example = "{{tex:\n\\newcommand{\\kite}{Kite}\n\\setlength{\\parindent}{0pt}\n}}"
+        assert _word_content(f"Before.\n\n```\n{example}\n```\n\nAfter.\n") == ["Before.", example, "After."]
+
+    def test_words_between_two_blocks_are_kept(self):
+        """The first block used to run on to the end of the second one."""
+        first, second = "{{tex: \\textbf{Kites}}}", "{{tex:\n\\textbf{Bells}\n\\textbf{Drums}\n}}"
+        assert "Kites fly high." in _word_content(f"{first}\n\nKites fly high.\n\n{second}\n")
 
 
 class TestResolveLatexCitations:

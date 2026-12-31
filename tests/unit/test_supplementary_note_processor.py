@@ -251,6 +251,17 @@ This note has **bold** and *italic* formatting that should be preserved."""
         assert "\\textbf{bold}" in final
         assert "\\textit{italic}" in final
 
+    @pytest.mark.parametrize("percent", ["%", r"\%"])
+    def test_percent_in_note_title_is_escaped_once(self, percent):
+        r"""Both ``%`` and the common workaround ``\%`` print one percent sign."""
+        from rxiv_maker.converters.md2tex import convert_markdown_to_latex
+
+        markdown = f"{{#snote:kites}} **Kites in 95{percent} of trials.**\n\nThey fly."
+
+        assert r"\suppnotesection{Kites in 95\% of trials.}" in convert_markdown_to_latex(
+            markdown, is_supplementary=True
+        )
+
     def test_supplementary_notes_preserved_in_code_blocks(self):
         """Test that supplementary note syntax in code blocks doesn't get processed."""
         content = """```markdown

@@ -95,6 +95,188 @@
 \usepackage{fontawesome} % for Twitter Icon
 \DeclareUnicodeCharacter{00B0}{\degree}
 
+%% Unicode characters of scientific text, so that authors can type them as they are.
+%% pdflatex leaves out a character that is not declared, which turns -5 into 5 when the
+%% minus sign is U+2212. A manuscript can redefine any of these. The Word export copies
+%% the lines from BEGIN to END into the documents in which it renders tables.
+%% BEGIN Unicode characters
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}} % −
+\DeclareUnicodeCharacter{00D7}{\TextOrMath{\texttimes}{\times}} % ×
+\DeclareUnicodeCharacter{00B1}{\TextOrMath{\textpm}{\pm}} % ±
+\DeclareUnicodeCharacter{2213}{\ensuremath{\mp}} % ∓
+\DeclareUnicodeCharacter{00F7}{\TextOrMath{\textdiv}{\div}} % ÷
+\DeclareUnicodeCharacter{00B7}{\TextOrMath{\textperiodcentered}{\cdot}} % ·
+\DeclareUnicodeCharacter{22C5}{\ensuremath{\cdot}} % ⋅
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}} % ≤
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}} % ≥
+\DeclareUnicodeCharacter{2A7D}{\ensuremath{\leqslant}} % ⩽
+\DeclareUnicodeCharacter{2A7E}{\ensuremath{\geqslant}} % ⩾
+\DeclareUnicodeCharacter{2272}{\ensuremath{\lesssim}} % ≲
+\DeclareUnicodeCharacter{2273}{\ensuremath{\gtrsim}} % ≳
+\DeclareUnicodeCharacter{2260}{\ensuremath{\neq}} % ≠
+\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}} % ≈
+\DeclareUnicodeCharacter{223C}{\ensuremath{\sim}} % ∼
+\DeclareUnicodeCharacter{2243}{\ensuremath{\simeq}} % ≃
+\DeclareUnicodeCharacter{2245}{\ensuremath{\cong}} % ≅
+\DeclareUnicodeCharacter{2261}{\ensuremath{\equiv}} % ≡
+\DeclareUnicodeCharacter{226A}{\ensuremath{\ll}} % ≪
+\DeclareUnicodeCharacter{226B}{\ensuremath{\gg}} % ≫
+\DeclareUnicodeCharacter{221D}{\ensuremath{\propto}} % ∝
+\DeclareUnicodeCharacter{221E}{\ensuremath{\infty}} % ∞
+\DeclareUnicodeCharacter{2202}{\ensuremath{\partial}} % ∂
+\DeclareUnicodeCharacter{2206}{\ensuremath{\Delta}} % ∆
+\DeclareUnicodeCharacter{2207}{\ensuremath{\nabla}} % ∇
+\DeclareUnicodeCharacter{221A}{\ensuremath{\surd}} % √
+\DeclareUnicodeCharacter{2211}{\ensuremath{\sum}} % ∑
+\DeclareUnicodeCharacter{220F}{\ensuremath{\prod}} % ∏
+\DeclareUnicodeCharacter{222B}{\ensuremath{\int}} % ∫
+\DeclareUnicodeCharacter{2208}{\ensuremath{\in}} % ∈
+\DeclareUnicodeCharacter{2209}{\ensuremath{\notin}} % ∉
+\DeclareUnicodeCharacter{2282}{\ensuremath{\subset}} % ⊂
+\DeclareUnicodeCharacter{222A}{\ensuremath{\cup}} % ∪
+\DeclareUnicodeCharacter{2229}{\ensuremath{\cap}} % ∩
+\DeclareUnicodeCharacter{2205}{\ensuremath{\varnothing}} % ∅
+\DeclareUnicodeCharacter{2190}{\TextOrMath{\textleftarrow}{\leftarrow}} % ←
+\DeclareUnicodeCharacter{2191}{\TextOrMath{\textuparrow}{\uparrow}} % ↑
+\DeclareUnicodeCharacter{2192}{\TextOrMath{\textrightarrow}{\rightarrow}} % →
+\DeclareUnicodeCharacter{2193}{\TextOrMath{\textdownarrow}{\downarrow}} % ↓
+\DeclareUnicodeCharacter{2194}{\ensuremath{\leftrightarrow}} % ↔
+\DeclareUnicodeCharacter{21D2}{\ensuremath{\Rightarrow}} % ⇒
+\DeclareUnicodeCharacter{21D0}{\ensuremath{\Leftarrow}} % ⇐
+\DeclareUnicodeCharacter{21D4}{\ensuremath{\Leftrightarrow}} % ⇔
+\DeclareUnicodeCharacter{21A6}{\ensuremath{\mapsto}} % ↦
+\DeclareUnicodeCharacter{27F6}{\ensuremath{\longrightarrow}} % ⟶
+\DeclareUnicodeCharacter{2713}{\ensuremath{\checkmark}} % ✓
+\DeclareUnicodeCharacter{2032}{\ensuremath{{}^{\prime}}} % ′
+\DeclareUnicodeCharacter{2033}{\ensuremath{{}^{\prime\prime}}} % ″
+\DeclareUnicodeCharacter{2034}{\ensuremath{{}^{\prime\prime\prime}}} % ‴
+\DeclareUnicodeCharacter{00B5}{\TextOrMath{\textmu}{\mu}} % µ
+\DeclareUnicodeCharacter{2009}{\,} % thin space
+\DeclareUnicodeCharacter{202F}{\,} % narrow no-break space
+\DeclareUnicodeCharacter{200B}{\hspace{0pt}} % zero-width space
+\DeclareUnicodeCharacter{2002}{\hspace{0.5em}} % en space
+\DeclareUnicodeCharacter{2003}{\hspace{1em}} % em space
+\DeclareUnicodeCharacter{2005}{\hspace{0.25em}} % four-per-em space
+\DeclareUnicodeCharacter{200A}{\hspace{0.1em}} % hair space
+\DeclareUnicodeCharacter{2060}{\nobreak\hspace{0pt}} % word joiner
+% Greek letters: upright in text, as maths in a formula
+\newcommand{\rxiv@greek}[3]{\DeclareUnicodeCharacter{#1}{\TextOrMath{#2}{#3}}}
+\rxiv@greek{03B1}{\textalpha}{\alpha} % α
+\rxiv@greek{03B2}{\textbeta}{\beta} % β
+\rxiv@greek{03B3}{\textgamma}{\gamma} % γ
+\rxiv@greek{03B4}{\textdelta}{\delta} % δ
+\rxiv@greek{03B5}{\textepsilon}{\varepsilon} % ε
+\rxiv@greek{03B6}{\textzeta}{\zeta} % ζ
+\rxiv@greek{03B7}{\texteta}{\eta} % η
+\rxiv@greek{03B8}{\texttheta}{\theta} % θ
+\rxiv@greek{03B9}{\textiota}{\iota} % ι
+\rxiv@greek{03BA}{\textkappa}{\kappa} % κ
+\rxiv@greek{03BB}{\textlambda}{\lambda} % λ
+\rxiv@greek{03BC}{\textmu}{\mu} % μ
+\rxiv@greek{03BD}{\textnu}{\nu} % ν
+\rxiv@greek{03BE}{\textxi}{\xi} % ξ
+\rxiv@greek{03C0}{\textpi}{\pi} % π
+\rxiv@greek{03C1}{\textrho}{\rho} % ρ
+\rxiv@greek{03C2}{\textvarsigma}{\varsigma} % ς
+\rxiv@greek{03C3}{\textsigma}{\sigma} % σ
+\rxiv@greek{03C4}{\texttau}{\tau} % τ
+\rxiv@greek{03C5}{\textupsilon}{\upsilon} % υ
+\rxiv@greek{03C6}{\textphi}{\varphi} % φ
+\rxiv@greek{03C7}{\textchi}{\chi} % χ
+\rxiv@greek{03C8}{\textpsi}{\psi} % ψ
+\rxiv@greek{03C9}{\textomega}{\omega} % ω
+\rxiv@greek{0393}{\textGamma}{\Gamma} % Γ
+\rxiv@greek{0394}{\textDelta}{\Delta} % Δ
+\rxiv@greek{0398}{\textTheta}{\Theta} % Θ
+\rxiv@greek{039B}{\textLambda}{\Lambda} % Λ
+\rxiv@greek{039E}{\textXi}{\Xi} % Ξ
+\rxiv@greek{03A0}{\textPi}{\Pi} % Π
+\rxiv@greek{03A3}{\textSigma}{\Sigma} % Σ
+\rxiv@greek{03A5}{\textUpsilon}{\Upsilon} % Υ
+\rxiv@greek{03A6}{\textPhi}{\Phi} % Φ
+\rxiv@greek{03A8}{\textPsi}{\Psi} % Ψ
+\rxiv@greek{03A9}{\textOmega}{\Omega} % Ω
+\DeclareUnicodeCharacter{03BF}{o} % ο
+\DeclareUnicodeCharacter{03D1}{\ensuremath{\vartheta}} % ϑ
+\DeclareUnicodeCharacter{03D5}{\ensuremath{\phi}} % ϕ
+\DeclareUnicodeCharacter{03F5}{\ensuremath{\epsilon}} % ϵ
+% Superscripts and subscripts, all built alike so that 10⁻³ lines up
+\newcommand{\rxiv@raised}[2]{\DeclareUnicodeCharacter{#1}{\textsuperscript{#2}}}
+\newcommand{\rxiv@lowered}[2]{\DeclareUnicodeCharacter{#1}{\textsubscript{#2}}}
+\rxiv@raised{2070}{0} % ⁰
+\rxiv@raised{00B9}{1} % ¹
+\rxiv@raised{00B2}{2} % ²
+\rxiv@raised{00B3}{3} % ³
+\rxiv@raised{2074}{4} % ⁴
+\rxiv@raised{2075}{5} % ⁵
+\rxiv@raised{2076}{6} % ⁶
+\rxiv@raised{2077}{7} % ⁷
+\rxiv@raised{2078}{8} % ⁸
+\rxiv@raised{2079}{9} % ⁹
+\rxiv@raised{207A}{\ensuremath{+}} % ⁺
+\rxiv@raised{207B}{\ensuremath{-}} % ⁻
+\rxiv@raised{207C}{\ensuremath{=}} % ⁼
+\rxiv@raised{207D}{(} % ⁽
+\rxiv@raised{207E}{)} % ⁾
+\rxiv@raised{1D43}{a} % ᵃ
+\rxiv@raised{1D47}{b} % ᵇ
+\rxiv@raised{1D9C}{c} % ᶜ
+\rxiv@raised{1D48}{d} % ᵈ
+\rxiv@raised{1D49}{e} % ᵉ
+\rxiv@raised{1DA0}{f} % ᶠ
+\rxiv@raised{1D4D}{g} % ᵍ
+\rxiv@raised{02B0}{h} % ʰ
+\rxiv@raised{2071}{i} % ⁱ
+\rxiv@raised{02B2}{j} % ʲ
+\rxiv@raised{1D4F}{k} % ᵏ
+\rxiv@raised{02E1}{l} % ˡ
+\rxiv@raised{1D50}{m} % ᵐ
+\rxiv@raised{207F}{n} % ⁿ
+\rxiv@raised{1D52}{o} % ᵒ
+\rxiv@raised{1D56}{p} % ᵖ
+\rxiv@raised{02B3}{r} % ʳ
+\rxiv@raised{02E2}{s} % ˢ
+\rxiv@raised{1D57}{t} % ᵗ
+\rxiv@raised{1D58}{u} % ᵘ
+\rxiv@raised{1D5B}{v} % ᵛ
+\rxiv@raised{02B7}{w} % ʷ
+\rxiv@raised{02E3}{x} % ˣ
+\rxiv@raised{02B8}{y} % ʸ
+\rxiv@raised{1DBB}{z} % ᶻ
+\rxiv@lowered{2080}{0} % ₀
+\rxiv@lowered{2081}{1} % ₁
+\rxiv@lowered{2082}{2} % ₂
+\rxiv@lowered{2083}{3} % ₃
+\rxiv@lowered{2084}{4} % ₄
+\rxiv@lowered{2085}{5} % ₅
+\rxiv@lowered{2086}{6} % ₆
+\rxiv@lowered{2087}{7} % ₇
+\rxiv@lowered{2088}{8} % ₈
+\rxiv@lowered{2089}{9} % ₉
+\rxiv@lowered{208A}{\ensuremath{+}} % ₊
+\rxiv@lowered{208B}{\ensuremath{-}} % ₋
+\rxiv@lowered{208C}{\ensuremath{=}} % ₌
+\rxiv@lowered{208D}{(} % ₍
+\rxiv@lowered{208E}{)} % ₎
+\rxiv@lowered{2090}{a} % ₐ
+\rxiv@lowered{2091}{e} % ₑ
+\rxiv@lowered{2095}{h} % ₕ
+\rxiv@lowered{1D62}{i} % ᵢ
+\rxiv@lowered{2C7C}{j} % ⱼ
+\rxiv@lowered{2096}{k} % ₖ
+\rxiv@lowered{2097}{l} % ₗ
+\rxiv@lowered{2098}{m} % ₘ
+\rxiv@lowered{2099}{n} % ₙ
+\rxiv@lowered{2092}{o} % ₒ
+\rxiv@lowered{209A}{p} % ₚ
+\rxiv@lowered{1D63}{r} % ᵣ
+\rxiv@lowered{209B}{s} % ₛ
+\rxiv@lowered{209C}{t} % ₜ
+\rxiv@lowered{1D64}{u} % ᵤ
+\rxiv@lowered{1D65}{v} % ᵥ
+\rxiv@lowered{2093}{x} % ₓ
+%% END Unicode characters
+
 %% Hyperlinking (already loaded above at line 52)
 
 %% Ref to Sup

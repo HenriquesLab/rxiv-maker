@@ -29,6 +29,8 @@ unmatched brace errors.
 import re
 
 from .citation_processor import convert_citations_to_latex
+from .math_processor import protect_math_expressions, restore_math_expressions
+from .text_formatters import escape_unescaped
 from .types import (
     LatexContent,
     MarkdownContent,
@@ -112,6 +114,8 @@ def convert_tables_to_latex(
                 current_line = lines[i].strip()
                 if _is_table_row(current_line):
                     cells = _split_table_row_respecting_backticks(current_line)
+                    if len(cells) != num_cols:
+                        _warn_about_row_length(current_line, cells, num_cols)
                     # Pad cells if needed
                     while len(cells) < num_cols:
                         cells.append("")
@@ -315,11 +319,9 @@ def generate_latex_table(
         "\\centering",
     ]
 
-    # Add rotation if specified and not already using sidewaystable
+    # Add rotation if specified and not already using sidewaystable or ssidewaystable
     # Skip rotation for markdown syntax tables (they use tabularx instead)
-    use_rotatebox = (
-        rotation_angle and not table_env.startswith("sideways") and not (is_markdown_syntax_table and use_tabularx)
-    )
+    use_rotatebox = rotation_angle and "sideways" not in table_env and not (is_markdown_syntax_table and use_tabularx)
     if use_rotatebox:
         latex_lines.append(f"\\rotatebox{{{rotation_angle}}}{{%")
 
@@ -359,7 +361,8 @@ def generate_latex_table(
     # Add caption
     if caption:
         latex_lines.append("\\raggedright")
-        latex_lines.append(f"\\caption{{{caption}}}")
+        # A bare % would comment out the closing brace
+        latex_lines.append(f"\\caption{{{escape_unescaped(caption, '%')}}}")
         label = table_id if table_id else "tab:comparison"
         latex_lines.append(f"\\label{{{label}}}")
 
@@ -379,7 +382,7 @@ def generate_latex_table(
                 # Escape any unescaped % so they don't start LaTeX comments inside tabular/tabularx
                 parts[i] = re.sub(r"(?<!\\)%", r"\\%", part)
         table_str = "".join(parts)
-    except Exception:
+    except Exception:  # nosec B110
         # If anything goes wrong, return the original string (better to not alter output)
         pass
 
@@ -514,6 +517,10 @@ def _format_regular_table_cell(cell: str, citation_style: str = "numbered") -> s
     # Finally handle single backticks
     cell = re.sub(r"`([^`]+)`", process_code_in_table, cell)
 
+    # Set inline math aside, by the same rule as body text. The dollars of code spans
+    # are escaped by now, so they do not count as math.
+    cell, protected_math = protect_math_expressions(cell)
+
     # Apply formatting outside texttt blocks
     cell = _apply_formatting_outside_texttt(cell)
 
@@ -535,7 +542,8 @@ def _format_regular_table_cell(cell: str, citation_style: str = "numbered") -> s
     # Escape remaining special characters outside LaTeX commands
     cell = _escape_outside_latex_commands(cell)
 
-    return cell
+    # A bare % would comment out the rest of the row, even inside math
+    return escape_unescaped(restore_math_expressions(cell, protected_math), "%")
 
 
 def _escape_latex_special_chars(text: str) -> str:
@@ -613,6 +621,7 @@ def _escape_literal_markdown_for_texttt(text: str) -> str:
     escaped_content = escaped_content.replace("#", "\\#")
     escaped_content = escaped_content.replace("$", "\\$")
     escaped_content = escaped_content.replace("^", "\\^{}")
+    escaped_content = escape_unescaped(escaped_content, "&_")
 
     return escaped_content
 
@@ -794,32 +803,28 @@ def _escape_underscores_outside_cite(text: str) -> str:
             result.append(part)
         else:
             # Escape underscores in regular text
-            part = part.replace("_", "\\_")
+            part = escape_unescaped(part, "_")
             result.append(part)
     return "".join(result)
 
 
 def _escape_outside_latex_commands(text: str) -> str:
-    """Escape special characters outside LaTeX formatting commands."""
-    # Split on all LaTeX formatting and reference commands to protect them.
+    """Escape special characters outside LaTeX code, reference and citation commands."""
+    # Split on the LaTeX commands whose argument has to stay as it is. Bold and italic
+    # are not among them, because they hold ordinary text that needs escaping.
     # Include the full citation family (\cite, \citep, \citet) so underscore-bearing
     # citation keys are never escaped inside their argument.
-    parts = _split_on_latex_commands(text, ["texttt", "textbf", "textit", "ref", "cite", "citep", "citet"])
+    parts = _split_on_latex_commands(text, ["texttt", "ref", "cite", "citep", "citet"])
     result: list[str] = []
     for _i, part in enumerate(parts):
-        if part.startswith(("\\texttt{", "\\textbf{", "\\textit{", "\\ref{", "\\cite{", "\\citep{", "\\citet{")):
+        if part.startswith(("\\texttt{", "\\ref{", "\\cite{", "\\citep{", "\\citet{")):
             # For code blocks, ensure % is escaped so it doesn't start a LaTeX comment
             if part.startswith("\\texttt{"):
                 # Replace unescaped % with \%
                 part = re.sub(r"(?<!\\)%", r"\\%", part)
             result.append(part)
         else:
-            part = part.replace("&", "\\&")
-            part = part.replace("%", "\\%")
-            part = part.replace("$", "\\$")
-            part = part.replace("#", "\\#")
-            part = part.replace("^", "\\textasciicircum{}")
-            part = part.replace("~", "\\~{}")
+            part = escape_unescaped(part, "&%$#^~")
             # Escape underscores but not inside \cite{} commands
             part = _escape_underscores_outside_cite(part)
             # Handle Unicode arrows that can cause LaTeX math mode issues
@@ -827,16 +832,9 @@ def _escape_outside_latex_commands(text: str) -> str:
             part = part.replace("←", "$\\leftarrow$")
             part = part.replace("↑", "$\\uparrow$")
             part = part.replace("↓", "$\\downarrow$")
-            # Escape problematic hyphens in compound words (but not all hyphens)
-            # Only escape hyphens in specific problematic contexts
-            part = part.replace("cross-references", "cross\\-references")
-            part = part.replace("self-contained", "self\\-contained")
-            part = part.replace("user-friendly", "user\\-friendly")
-            part = part.replace("pre-configured", "pre\\-configured")
-            part = part.replace("zero-setup", "zero\\-setup")
-            part = part.replace("fully-resolved", "fully\\-resolved")
             result.append(part)
-    return "".join(result)
+    # The ~ in "Eq.~\ref{...}" comes from the converter and is a space, not text
+    return "".join(result).replace("\\~{}\\ref{", "~\\ref{")
 
 
 def _is_table_start(line: str, lines: list[str], i: int) -> bool:
@@ -959,17 +957,38 @@ def _split_table_row_respecting_backticks(row: str) -> list[str]:
         else:
             current_cell += char
 
-    # Add the last cell
-    if current_cell:
+    # Add the last cell, unless the row ends with its closing pipe
+    if current_cell.strip():
         cells.append(current_cell.strip())
 
-    # Remove empty cells at the beginning and end (markdown table format)
-    while cells and not cells[0]:
+    # The opening pipe leaves one empty string in front. Drop only that one: any
+    # other empty string is an empty cell, and removing it would shift the row.
+    if row.lstrip().startswith("|"):
         cells.pop(0)
-    while cells and not cells[-1]:
-        cells.pop()
 
     return cells
+
+
+def _warn_about_row_length(row: str, cells: list[str], num_cols: int) -> None:
+    """Warn that a table row has more or fewer cells than the header.
+
+    Args:
+        row: The table row as written in the manuscript
+        cells: The cells found in the row
+        num_cols: Number of cells in the header
+    """
+    from rich.markup import escape
+
+    from ..core.logging_config import get_logger
+
+    counts = f"({len(cells)} instead of {num_cols})"
+    if len(cells) < num_cols:
+        message = f"Table row has fewer cells than the header {counts}, so the last ones stay blank: {row}"
+    else:
+        left_out = ", ".join(f'"{cell}"' for cell in cells[num_cols:])
+        message = f"Table row has more cells than the header {counts}, so these are left out: {left_out}. Row: {row}"
+    # The logger reads [text] as markup, so a citation in the row has to be escaped
+    get_logger().warning(escape(message))
 
 
 def convert_table_references_to_latex(text: MarkdownContent) -> LatexContent:

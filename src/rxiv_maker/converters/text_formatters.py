@@ -215,6 +215,122 @@ def convert_subscript_superscript_to_latex(text: LatexContent) -> LatexContent:
     return text
 
 
+# How LaTeX prints each character that it would otherwise read as a command
+_LITERAL_CHARACTERS = {
+    "&": "\\&",
+    "%": "\\%",
+    "$": "\\$",
+    "#": "\\#",
+    "_": "\\_",
+    "^": "\\textasciicircum{}",
+    "~": "\\~{}",
+}
+
+
+def escape_unescaped(text: str, characters: str) -> LatexContent:
+    r"""Escape the given characters, except where the author has already done so.
+
+    A character that follows a backslash is left alone. Escaping ``\%`` again would
+    give ``\\%``, which LaTeX reads as a line break followed by a comment.
+
+    Args:
+        text: Text to escape
+        characters: The special characters to escape, for example ``"%"``
+
+    Returns:
+        Text in which the given characters print as typed
+    """
+    pattern = rf"\\.|[{re.escape(characters)}]"
+    return re.sub(pattern, lambda match: _LITERAL_CHARACTERS.get(match.group(0), match.group(0)), text)
+
+
+# LaTeX in which & # and _ carry meaning. Environments that are not listed as prose are left alone.
+_PROSE_ENVIRONMENTS = frozenset(
+    "abstract center corrauthor description enumerate figure flushleft flushright itemize landscape minipage "
+    "quotation quote sfigure sidewaysfigure sidewaystable ssidewaystable stable table".split()
+)
+_NOT_PROSE = re.compile(
+    r"\\begin\{(?P<environment>[^{}]+)\}"
+    r"|(?P<verb>\\verb\*?(?P<delimiter>[^a-zA-Z\s*]).*?(?P=delimiter))"
+    r"|\\(?P<first>href|hypertarget|hyperlink|hyperref|textcolor)(?![a-zA-Z])"
+    r"|\\def\s*\\[a-zA-Z@]+[^{}]*(?=\{)"
+    r"|\\(?P<every>(?:re|provide)?(?:new)?command|[a-zA-Z]*(?:cite[a-zA-Z]*|ref|label|url|path|graphics)"
+    r"|input|include|detokenize|ensuremath|bibliography|bibliographystyle)(?![a-zA-Z])\*?"
+    r"|(?P<math>\\\(.*?\\\)|\\\[.*?\\\]|\$\$.*?\$\$|\$(?:\\.|[^$\\\n]|\n(?!\s*\n))+\$)"
+    r"|\\.|[&#_]",
+    flags=re.DOTALL,
+)
+_ARGUMENT_START = re.compile(r"\s*([\[{])")
+
+
+def _skip_arguments(text: str, position: int, braced: int | None = None) -> int:
+    """Return where the arguments that start at position end; ``braced`` limits how many in braces."""
+    while braced is None or braced > 0:
+        start = _ARGUMENT_START.match(text, position)
+        if not start:
+            break
+        opening = start.group(1)
+        closing = "}" if opening == "{" else "]"
+        depth, end = 1, start.end()
+        while end < len(text) and depth:
+            if text[end] == "\\":
+                end += 1
+            elif text[end] == opening:
+                depth += 1
+            elif text[end] == closing:
+                depth -= 1
+            end += 1
+        if depth:
+            break
+        position = end
+        if braced is not None and opening == "{":
+            braced -= 1
+    return position
+
+
+def _skip_environment(text: str, name: str, position: int) -> int:
+    """Return where the environment whose body starts at position ends, counting nested ones."""
+    depth = 1
+    for match in re.finditer(rf"\\(begin|end)\{{{re.escape(name)}\}}", text[position:]):
+        depth += 1 if match.group(1) == "begin" else -1
+        if depth == 0:
+            return position + match.end()
+    return position
+
+
+def escape_prose(text: LatexContent) -> LatexContent:
+    r"""Escape ``&``, ``#`` and ``_`` in the running text of a LaTeX fragment.
+
+    pdflatex drops a bare ``&`` or ``#`` from a sentence and reads ``_`` as a subscript.
+    Table rows, maths, code, addresses, labels and characters that are already escaped
+    keep their form, so escaping a fragment twice changes nothing.
+
+    Args:
+        text: LaTeX, for example a converted section or a title
+
+    Returns:
+        LaTeX in which the three characters print as typed
+    """
+    result: list[str] = []
+    position = 0
+    while match := _NOT_PROSE.search(text, position):
+        result.append(text[position : match.start()])
+        token, end = match.group(0), match.end()
+        if name := match.group("environment"):
+            if name.rstrip("*") not in _PROSE_ENVIRONMENTS:
+                end = _skip_environment(text, name, end)
+        elif match.group("first") == "hyperref":
+            end = text.find("]", end) + 1 if text.startswith("[", end) else end
+        elif match.group("first"):
+            end = _skip_arguments(text, end, braced=1)
+        elif match.group("every") or token.startswith("\\def"):
+            end = _skip_arguments(text, end)
+        result.append(_LITERAL_CHARACTERS.get(token) or text[match.start() : end])
+        position = end
+    result.append(text[position:])
+    return "".join(result)
+
+
 def convert_text_formatting_to_latex(text: MarkdownContent) -> LatexContent:
     """Convert markdown text formatting to LaTeX.
 
@@ -533,9 +649,12 @@ def protect_italic_outside_texttt(text: MarkdownContent) -> LatexContent:
     Returns:
         Text with italic formatting applied outside code blocks and LaTeX environments
     """
-    return _apply_formatting_outside_protected_environments(
+    # The star of a LaTeX command such as \section*{...} is not a Markdown asterisk
+    text = re.sub(r"(\\[A-Za-z]+)\*(?=[{\[])", "\\1\ufdd0", text)
+    text = _apply_formatting_outside_protected_environments(
         text, ITALIC_CONSTRAINED_PATTERN, r"\\textit{\1}", use_full_protection=True
     )
+    return text.replace("\ufdd0", "*")
 
 
 def protect_underline_outside_texttt(text: MarkdownContent) -> LatexContent:

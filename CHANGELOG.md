@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.25.7] - 2026-12-31
+
+### Fixed
+- `&`, `#` and `_` typed in running text, headings, lists, captions and titles
+  print as typed. `R&D` used to print as RD, and `file_name` was read as maths.
+  `\&`, `\#` and `\_` still print one character.
+- An empty table cell keeps its column. An empty first cell used to disappear
+  and the rest of the row moved one column to the left, so values stood under
+  the wrong header. A row with fewer or more cells than the header now gives a
+  warning that quotes the row.
+- Special characters in bold and italic table cells are escaped as in plain
+  cells. The `%` of a header such as `**Share (%)**` used to comment out the
+  rest of the row. A character that is already escaped, such as `\%`, is no
+  longer escaped twice.
+- An underscore or `&` in a code span in a table cell, such as `toy_kite.py`,
+  prints as typed. It used to stop the build.
+- A `%` in a table caption prints as a percent sign and no longer breaks the
+  build. `\%` still prints one percent sign.
+- A supplementary table with `rotate=90` is turned once, together with its
+  caption, and prints no stray `%`.
+- Table cells typeset inline maths, such as `$\rho$` and `10$^{-5}$`, and print
+  a lone dollar sign as it is. In body text, `\$` no longer opens or closes
+  maths.
+- Text in `02_SUPPLEMENTARY_INFO.md` before the first tables, notes or figures
+  section is printed. It used to be dropped without a warning, together with any
+  section of another name in that place, such as `## Supplementary Methods`.
+- Two or more sections of other names in `02_SUPPLEMENTARY_INFO.md`, such as
+  `## Code Availability` and `## Data Availability`, no longer break the PDF.
+  The asterisk in `\section*` used to be read as the start of italics.
+- Common scientific characters can be typed directly in text, captions, table
+  cells and maths: the minus sign (U+2212), `×`, `±`, `≤`, `≥`, `≈`, Greek
+  letters, superscripts, subscripts and more. pdflatex used to leave out many
+  of them, so `−5` printed as 5, and a Greek letter inside `$...$` printed as a
+  Latin one. A manuscript that defines such a character in a `{{tex:...}}`
+  block keeps its own definition.
+- Arrows typed directly in maths print as arrows, and the signs `⇐`, `⇔`, `≲`, `≳`,
+  `⩽`, `⩾`, `∉`, `∪`, `∩`, `∅`, `✓`, the triple prime and the wider and thinner
+  Unicode spaces no longer disappear from the PDF.
+- The PDF build warns and names each character that pdflatex left out. It used to
+  finish without a message.
+- Compound words such as "user-friendly" and "self-contained" keep their hyphen
+  in table cells.
+- Word: a `{{tex:...}}` block that only defines macros or sets layout is left
+  out. It used to appear as a "[LaTeX Content]" listing. An example of this
+  syntax in a code listing stays as typed, and the text between a block on one
+  line and a later block is kept.
+- Word: `\%`, `\&`, `\#`, `\_` and `\$` show the character alone in the title,
+  headings, text, tables and captions.
+- Word: maths and links in table cells and table captions are shown. They used
+  to be dropped, so `10$^{-5}$` read 10.
+- Word: tables rendered as images include the scientific characters above.
+- Word: the bibliography decodes every form of a LaTeX accent, such as
+  `{\v C}apek`, `{\"O}zkan` and `Popovi{\'c}`, and the letters `{\o}`, `{\ss}`,
+  `{\l}`, `{\aa}`, `{\ae}` and `{\oe}`.
+
+### Changed
+- Two bare dollar signs in one table cell now enclose maths, as in body text.
+  Write `\$5 to \$10` for amounts of money.
+- `~` in a bold or italic table cell prints a tilde, as in plain cells. It used
+  to print a space.
+
 ## [1.25.6] - 2026-12-15
 
 ### Fixed

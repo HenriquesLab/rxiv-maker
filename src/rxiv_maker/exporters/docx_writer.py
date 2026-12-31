@@ -27,6 +27,25 @@ logger = get_logger()
 _SIZE_CMD = r"\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|huge)"
 
 
+def _unicode_declarations() -> str:
+    r"""Return the Unicode character declarations of the document class.
+
+    Tables are rendered to images without the class, and pdflatex leaves out every
+    character that is not declared, so the minus sign of a value would disappear.
+    """
+    from ..processors.template_processor import get_template_path
+
+    class_file = get_template_path().parent / "style" / "rxiv_maker_style.cls"
+    if not class_file.exists():
+        return ""
+    block = re.search(
+        r"^%% BEGIN Unicode characters\n(.*?)^%% END Unicode characters$",
+        class_file.read_text(encoding="utf-8"),
+        flags=re.DOTALL | re.MULTILINE,
+    )
+    return f"\\makeatletter\n{block.group(1)}\\makeatother\n" if block else ""
+
+
 def prepare_table_latex(content: str) -> Optional[str]:
     r"""Normalise a ``{{tex}}`` table block into a standalone-renderable tabular.
 
@@ -908,6 +927,8 @@ class DocxWriter:
                         run.italic = True
                     if run_data.get("code"):
                         run.font.name = "Courier New"
+                else:  # equation or link
+                    self._add_run(paragraph, run_data, {}, False)
 
         # Add data rows with inline formatting
         for row_idx, row_data in enumerate(rows):
@@ -941,6 +962,8 @@ class DocxWriter:
                                 # Use color based on xref type
                                 xref_type = run_data.get("xref_type", "cite")
                                 self._apply_highlight(run, self.get_xref_color(xref_type))
+                        else:  # equation or link
+                            self._add_run(paragraph, run_data, {}, False)
 
         # Add table caption if present
         caption = section.get("caption")
@@ -1024,6 +1047,8 @@ class DocxWriter:
                     # Use color based on xref type
                     xref_type = run_data.get("xref_type", "cite")
                     self._apply_highlight(run, self.get_xref_color(xref_type))
+            else:  # equation or link
+                self._add_run(caption_para, run_data, {}, False)
 
         # Add spacing after table (reduced from 12 to 6 for compactness)
         caption_para.paragraph_format.space_after = Pt(6)
@@ -1039,8 +1064,9 @@ class DocxWriter:
             return
 
         try:
-            # Convert LaTeX to MathML
-            mathml_str = latex_to_mathml(latex_content)
+            # Convert LaTeX to MathML. An exponent without a base, as in 10$^{-5}$, gets a space for one,
+            # because an empty base shows as a box
+            mathml_str = latex_to_mathml(re.sub(r"^\s*(?=[\^_])", r"\\text{ }", latex_content))
 
             # Parse MathML
             mathml_root = etree.fromstring(mathml_str.encode("utf-8"))
@@ -1237,7 +1263,8 @@ class DocxWriter:
             logger.warning("No tabular found in {{tex}} table block; using placeholder.")
             return None
 
-        tbl_hash = hashlib.md5(table_body.encode(), usedforsecurity=False).hexdigest()[:10]
+        declarations = _unicode_declarations()
+        tbl_hash = hashlib.md5((declarations + table_body).encode(), usedforsecurity=False).hexdigest()[:10]
         temp_dir = Path(tempfile.gettempdir()) / "rxiv_tex_tables"
         temp_dir.mkdir(exist_ok=True)
         output_png = temp_dir / f"tbl_{tbl_hash}.png"
@@ -1260,17 +1287,19 @@ class DocxWriter:
 \usepackage[table]{xcolor}
 \usepackage{amsmath,amssymb}
 \usepackage{textcomp}
+\IfFileExists{textgreek.sty}{\usepackage{textgreek}}{}
 \usepackage{ragged2e}
 \usepackage[hidelinks]{hyperref}
 \setlength{\textwidth}{20cm}
-\begin{document}
 """
+            + declarations
+            + "\\begin{document}\n"
             + table_body
             + "\n\\end{document}\n"
         )
 
         tex_file = temp_dir / f"tbl_{tbl_hash}.tex"
-        tex_file.write_text(latex_template)
+        tex_file.write_text(latex_template, encoding="utf-8")
         try:
             result = subprocess.run(
                 ["pdflatex", "-interaction=nonstopmode", "-output-directory", str(temp_dir), str(tex_file)],
@@ -1877,6 +1906,9 @@ class DocxWriter:
         # Replace colored text {\\color{...}text} with just text (handle both \ and \\)
         text = re.sub(r"\{\\color\{[^}]+\}([^}]+)\}", r"\1", text)
         text = re.sub(r"\{\bcolor\{[^}]+\}([^}]+)\}", r"\1", text)
+
+        # Show escaped characters such as \% as they print
+        text = re.sub(r"\\([%&#_$])", r"\1", text)
 
         # Replace common Greek letters in math mode (handle both single and double backslashes)
         text = re.sub(r"\$\\chi\$", "χ", text)

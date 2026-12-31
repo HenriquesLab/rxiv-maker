@@ -16,6 +16,19 @@ from ..utils.comment_filter import is_metadata_comment
 # (used in syntax-reference tables) do not match, so they stay verbatim.
 _CITE_RE = re.compile(r"\\(?:citep|citet|citenum|autocite|parencite|textcite|cite)\*?\{([^{}]+)\}")
 
+# LaTeX escapes, each with a noncharacter that stands for it while text is split into
+# runs, so that the "_" of "\_" and the "$" of "\$" do not start italics or maths
+_ESCAPES = {"\\%": "\ufdd0", "\\&": "\ufdd1", "\\#": "\ufdd2", "\\_": "\ufdd3", "\\$": "\ufdd4"}
+_AS_TYPED = str.maketrans({hidden: escape for escape, hidden in _ESCAPES.items()})
+_AS_PRINTED = str.maketrans({hidden: escape[1] for escape, hidden in _ESCAPES.items()})
+
+
+def _hide_escapes(text: str) -> str:
+    """Replace each LaTeX escape by the noncharacter that stands for it."""
+    for escape, hidden in _ESCAPES.items():
+        text = text.replace(escape, hidden)
+    return text
+
 
 def resolve_latex_citations(latex: str, citation_map: Dict[str, int]) -> str:
     r"""Replace numeric citation commands (``\cite``/``\citep``/``\citet``/...) with numbers.
@@ -150,6 +163,7 @@ class DocxContentProcessor:
                 # Remove bold markers if present
                 title_text = re.sub(r"^\*\*(.+?)\*\*$", r"\1", title_text)
                 # Treat as a heading with special formatting
+                title_text = _hide_escapes(title_text).translate(_AS_PRINTED)
                 sections.append({"type": "snote_title", "label": label, "text": title_text})
                 i += 1
                 continue
@@ -175,7 +189,7 @@ class DocxContentProcessor:
             heading_match = re.match(r"^(#{1,6})\s+(.+?)(?:\s*\{#.*?\})?\s*$", line)
             if heading_match:
                 level = len(heading_match.group(1))
-                text = heading_match.group(2).strip()
+                text = _hide_escapes(heading_match.group(2).strip()).translate(_AS_PRINTED)
 
                 # Skip the first H1 heading (it's the title, added from metadata)
                 if level == 1 and not seen_first_h1:
@@ -410,7 +424,7 @@ class DocxContentProcessor:
         return "\n".join(code_lines), i
 
     def _parse_inline_formatting(self, text: str, citation_map: Dict[str, int]) -> List[Dict[str, Any]]:
-        """Parse inline formatting (bold, italic, code, citations, links).
+        r"""Parse inline formatting (bold, italic, code, citations, links).
 
         This is complex as we need to handle:
         - **bold**
@@ -418,6 +432,7 @@ class DocxContentProcessor:
         - `code`
         - [text](url) links
         - [1] citations
+        - LaTeX escapes such as \%, which show the character they print
 
         Args:
             text: Text to parse
@@ -426,7 +441,8 @@ class DocxContentProcessor:
         Returns:
             List of run dictionaries with formatting
         """
-        runs = []
+        runs: List[Dict[str, Any]] = []
+        text = _hide_escapes(text)
 
         # Find all formatting markers, links, and citations
         # Pattern to match: <<HIGHLIGHT_YELLOW>>text<</HIGHLIGHT_YELLOW>>, <<XREF:type>>text<</XREF>>, <!-- comment -->, [text](url), **bold**, __underlined__, *italic*, _italic_, ~subscript~, ^superscript^, `code`, $math$, [number]
@@ -611,10 +627,8 @@ class DocxContentProcessor:
                     }
                 )
 
-        return (
-            runs
-            if runs
-            else [
+        if not runs:
+            runs = [
                 {
                     "type": "text",
                     "text": text,
@@ -625,7 +639,13 @@ class DocxContentProcessor:
                     "xref": False,
                 }
             ]
-        )
+
+        for run in runs:
+            typed = run["type"] == "inline_equation" or run.get("code")
+            for key in run.keys() & {"text", "url", "latex"}:
+                run[key] = run[key].translate(_AS_TYPED if typed else _AS_PRINTED)
+
+        return runs
 
     def _parse_figure(self, lines: List[str], start_idx: int) -> tuple[Optional[Dict[str, Any]], int]:
         """Parse a figure with image path and caption.

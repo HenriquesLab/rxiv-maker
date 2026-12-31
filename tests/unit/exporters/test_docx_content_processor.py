@@ -232,3 +232,32 @@ Results show [1, 2] support."""
         assert len(bold_runs) == 1
         assert len(italic_runs) == 1
         assert len(code_runs) == 1
+
+    def test_escaped_characters_show_what_they_print(self):
+        r"""The PDF needs ``\%``; Word shows the character, which starts no formatting."""
+        markdown = r"Wind at 5\% of A\&B, no \#3, kite\_a or kite\_b, \$5 to \$6."
+        runs = DocxContentProcessor().parse(markdown, {})["sections"][0]["runs"]
+
+        assert [run["text"] for run in runs] == ["Wind at 5% of A&B, no #3, kite_a or kite_b, $5 to $6."]
+
+    def test_escaped_characters_within_formatting(self):
+        """Bold, italics, list items, links and headings show them alike."""
+        markdown = (
+            "## Share of 5\\% kites\n\n{#snote:wind} **Wind at 5\\% speed**\n\n"
+            "**95\\% cover** *of kite\\_a* [a 3\\% share](https://example.org/a\\_b)\n\n- item 7\\%\n"
+        )
+        heading, note, paragraph, items = DocxContentProcessor().parse(markdown, {})["sections"]
+
+        assert (heading["text"], note["text"]) == ("Share of 5% kites", "Wind at 5% speed")
+        bold, _, italic, _, link = paragraph["runs"]
+        assert (bold["text"], bold["bold"]) == ("95% cover", True)
+        assert (italic["text"], italic["italic"]) == ("of kite_a", True)
+        assert (link["text"], link["url"]) == ("a 3% share", "https://example.org/a_b")
+        assert items["items"][0][0]["text"] == "item 7%"
+
+    def test_escaped_characters_in_code_and_maths_stay_as_typed(self):
+        """Code is shown literally, and the maths converter reads LaTeX."""
+        code, _, maths = DocxContentProcessor().parse(r"`5\%` $5\% + \$6$", {})["sections"][0]["runs"]
+
+        assert (code["text"], code["code"]) == (r"5\%", True)
+        assert maths["latex"] == r"5\% + \$6"

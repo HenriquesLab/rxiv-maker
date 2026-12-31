@@ -7,6 +7,7 @@ from rxiv_maker.converters.text_formatters import (
     convert_subscript_superscript_to_latex,
     convert_text_formatting_to_latex,
     process_code_spans,
+    protect_italic_outside_texttt,
     protect_underline_outside_texttt,
 )
 
@@ -621,3 +622,19 @@ More __underlined__ text.
         # Math environments should remain unchanged
         assert "x = __not_underlined__" in result
         assert "y = __also_not_underlined__" in result
+
+
+class TestItalicFormatting:
+    """Test Markdown italics (*text*) next to LaTeX commands."""
+
+    def test_starred_commands_are_left_alone(self):
+        """A starred command neither opens nor closes italics."""
+        result = protect_italic_outside_texttt(
+            "\\section*{Kites}\n\nWe *flew* them.\\vspace*{1ex}\n\n\\section*{Bells}"
+        )
+
+        assert result == "\\section*{Kites}\n\nWe \\textit{flew} them.\\vspace*{1ex}\n\n\\section*{Bells}"
+
+    def test_command_at_the_end_of_italics(self):
+        """The asterisk after a command still closes italics when no argument follows."""
+        assert protect_italic_outside_texttt("*see \\LaTeX* now") == "\\textit{see \\LaTeX} now"
