@@ -54,7 +54,10 @@ from .url_processor import convert_links_to_latex
 
 
 def convert_markdown_to_latex(
-    content: MarkdownContent, is_supplementary: bool = False, citation_style: str = "numbered"
+    content: MarkdownContent,
+    is_supplementary: bool = False,
+    citation_style: str = "numbered",
+    table_side_rules: bool = True,
 ) -> LatexContent:
     r"""Convert basic markdown formatting to LaTeX.
 
@@ -66,6 +69,7 @@ def convert_markdown_to_latex(
         content: The markdown content to convert
         is_supplementary: If True, adds \newpage after figures and tables
         citation_style: Citation style to use ("numbered" or "author-date")
+        table_side_rules: If False, Markdown tables get no vertical lines
 
     Returns:
         LaTeX formatted content
@@ -167,6 +171,7 @@ def convert_markdown_to_latex(
         protected_tables,
         is_supplementary,
         citation_style,
+        table_side_rules,
     )
 
     # Process supplementary videos BEFORE figures so the still image is not
@@ -434,6 +439,7 @@ def _process_tables_with_protection(
     protected_tables: ProtectedContent,
     is_supplementary: bool,
     citation_style: str,
+    side_rules: bool = True,
 ) -> LatexContent:
     """Process tables with proper content protection."""
     # Restore protected markdown tables before table processing
@@ -457,6 +463,7 @@ def _process_tables_with_protection(
         protected_backtick_content,
         is_supplementary,
         citation_style,
+        side_rules,
     )
 
     # Protect LaTeX table blocks from further markdown processing

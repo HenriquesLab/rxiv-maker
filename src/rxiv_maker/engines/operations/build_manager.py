@@ -483,6 +483,30 @@ class BuildManager:
         if lost:
             self.log(f"Characters missing from the PDF: {', '.join(dict.fromkeys(lost))}", "WARNING")
 
+    def _warn_about_oversized_elements(self, log_file: Path) -> None:
+        """Warn about figures and tables that do not fit their page.
+
+        LaTeX prints an oversized float past the edge of the page, so its caption and last
+        rows are lost and only the log says so. With one element per page it is shrunk.
+        """
+        if not log_file.exists():
+            return
+        log_text = log_file.read_text(encoding="utf-8", errors="replace")
+        for excess in dict.fromkeys(re.findall(r"Float too large for page by ([\d.]+)pt", log_text)):
+            self.log(
+                f"A figure or table is {float(excess):.0f}pt taller than its page, so part of it or of its caption "
+                "is missing from the PDF. Shorten it, split it, or use smaller type or a smaller figure",
+                "WARNING",
+            )
+        for name, percent in dict.fromkeys(
+            re.findall(r"rxiv-maker: ((?:figure|table) \S+) printed at (\d+) percent", log_text)
+        ):
+            self.log(
+                f"Supplementary {name} is too large for its page and is printed at {percent}% of its size. "
+                "Shorten it or split it if it is hard to read",
+                "WARNING",
+            )
+
     def _compile_latex_local(self) -> bool:
         """Compile LaTeX using local pdflatex installation."""
         tex_file = self.output_tex
@@ -597,6 +621,7 @@ class BuildManager:
                 if pdf_file.exists():
                     self.log(f"PDF generated successfully: {pdf_file}", "INFO")
                     self._warn_about_lost_characters(tex_file.with_suffix(".log"))
+                    self._warn_about_oversized_elements(tex_file.with_suffix(".log"))
                     if result.returncode != 0:
                         self.log("PDF generated despite LaTeX warnings/errors", "VERBOSE_WARNING")
                         if result.stderr and self.verbose:

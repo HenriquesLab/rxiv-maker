@@ -1,0 +1,25 @@
+# Test the supplement layout option
+
+title:
+  - long: "Testing the Supplement Layout: Toy Kites in a Steady Wind"
+  - short: "Toy Kites"
+  - lead_author: "Author"
+
+authors:
+  - name: "Test Author"
+    email: "test@example.com"
+    affiliations:
+      - "Test University, Test City, Test Country"
+
+keywords:
+  - testing
+  - kites
+  - layout
+
+# "flow" (the default) leaves the supplement as it was before this option
+supplement_layout: "one_per_page"
+
+acknowledge_rxiv_maker: false
+citation_style: "numbered"
+enable_inline_doi_resolution: false
+bibliography: "03_REFERENCES"

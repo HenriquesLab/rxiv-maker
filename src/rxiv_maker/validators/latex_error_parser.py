@@ -103,6 +103,18 @@ class LaTeXErrorParser(BaseValidator):
 
         self.manuscript_name = Path(manuscript_path).name
         self.log_file_path = log_file_path or self._find_log_file()
+        self.log_is_stale = not log_file_path and self._manuscript_changed_since_log()
+
+    def _manuscript_changed_since_log(self) -> bool:
+        """Tell whether a file of the manuscript is newer than the log of the last build."""
+        from pathlib import Path
+
+        if not self.log_file_path or not os.path.exists(self.log_file_path):
+            return False
+        manuscript = Path(self.manuscript_path)
+        sources = [path for pattern in ("*.md", "*.yml", "*.bib", "FIGURES/**/*") for path in manuscript.glob(pattern)]
+        log_time = os.path.getmtime(self.log_file_path)
+        return any(path.stat().st_mtime > log_time for path in sources if path.is_file())
 
     def _find_log_file(self) -> str | None:
         """Find the LaTeX log file in output directory."""
@@ -143,6 +155,16 @@ class LaTeXErrorParser(BaseValidator):
                         f"Expected log file in: {' or '.join(expected_locations)}. "
                         f"Try running with --verbose flag for more compilation details."
                     ),
+                )
+            )
+            return ValidationResult("LaTeXErrorParser", errors, metadata)
+
+        if self.log_is_stale:
+            errors.append(
+                self._create_error(
+                    ValidationLevel.INFO,
+                    "The manuscript changed after its last build, so the LaTeX log of that build is not checked",
+                    file_path=self.log_file_path,
                 )
             )
             return ValidationResult("LaTeXErrorParser", errors, metadata)

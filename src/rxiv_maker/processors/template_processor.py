@@ -16,6 +16,7 @@ try:
         generate_corresponding_authors,
         generate_extended_author_info,
     )
+    from .supplement_layout import arrange_supplement, wants_one_per_page
 except ImportError:
     # Fallback for when run as script
     from ..converters.md2tex import extract_content_sections
@@ -25,6 +26,7 @@ except ImportError:
         generate_corresponding_authors,
         generate_extended_author_info,
     )
+    from .supplement_layout import arrange_supplement, wants_one_per_page
 
     try:
         from .. import __version__
@@ -93,8 +95,13 @@ def find_supplementary_md(manuscript_path=None):
     return None
 
 
-def generate_supplementary_cover_page(yaml_metadata):
-    """Generate LaTeX code for the supplementary information cover page."""
+def generate_supplementary_cover_page(yaml_metadata, contents=""):
+    """Generate LaTeX code for the supplementary information cover page.
+
+    Args:
+        yaml_metadata: Manuscript metadata dictionary
+        contents: LaTeX of the contents list, if the cover has one
+    """
     # Extract title information
     title_info = yaml_metadata.get("title", {})
     long_title = "Supplementary Information"
@@ -108,6 +115,24 @@ def generate_supplementary_cover_page(yaml_metadata):
         long_title = title_info.get("long", "Supplementary Information")
     else:
         long_title = str(title_info) if title_info else "Supplementary Information"
+
+    footer = """\\vspace{\\fill}
+
+% Footer information
+\\begin{minipage}{\\textwidth}
+\\centering
+% Generated text removed
+\\end{minipage}
+
+\\end{center}"""
+    if contents:
+        footer = f"""\\end{{center}}
+
+\\vspace{{\\fill}}
+
+\\begin{{rxivcontents}}
+{contents}
+\\end{{rxivcontents}}"""
 
     # Create the cover page LaTeX
     cover_latex = f"""
@@ -126,15 +151,7 @@ def generate_supplementary_cover_page(yaml_metadata):
 % Main title section
 {{\\Huge\\textbf{{{escape_prose(long_title)}}}}}
 
-\\vspace{{\\fill}}
-
-% Footer information
-\\begin{{minipage}}{{\\textwidth}}
-\\centering
-% Generated text removed
-\\end{{minipage}}
-
-\\end{{center}}
+{footer}
 \\newpage
 """
 
@@ -159,7 +176,8 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
         supplementary_content = f.read()
 
     # Parse and separate content into sections
-    sections = parse_supplementary_sections(remove_yaml_header(supplementary_content))
+    one_per_page = wants_one_per_page(yaml_metadata)
+    sections = parse_supplementary_sections(remove_yaml_header(supplementary_content), singular_titles=one_per_page)
 
     # Get citation style from metadata (default to "numbered")
     citation_style = yaml_metadata.get("citation_style", "numbered") if yaml_metadata else "numbered"
@@ -169,7 +187,8 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
         r"^# Supplementary Information[ \t]*$", "", sections["opening"], flags=re.MULTILINE | re.IGNORECASE
     )
     opening = re.sub(r"^## (.+)$", r"\\section*{\1}", opening, flags=re.MULTILINE)
-    opening_latex = convert_markdown_to_latex(opening, is_supplementary=True, citation_style=citation_style).strip()
+    options = {"is_supplementary": True, "citation_style": citation_style, "table_side_rules": not one_per_page}
+    opening_latex = convert_markdown_to_latex(opening, **options).strip()
 
     # Convert each section to LaTeX separately
     tables_latex = ""
@@ -183,9 +202,7 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
         # Convert section headers to regular LaTeX sections
         tables_content = re.sub(r"^## (.+)$", r"\\section*{\1}", tables_content, flags=re.MULTILINE)
 
-        tables_latex = "% Supplementary Tables\n\n" + convert_markdown_to_latex(
-            tables_content, is_supplementary=True, citation_style=citation_style
-        )
+        tables_latex = "% Supplementary Tables\n\n" + convert_markdown_to_latex(tables_content, **options)
 
     if sections["notes"]:
         # Process notes section with special handling for section headers
@@ -203,11 +220,7 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
 \\setcounter{subsection}{0}
 
 """
-        notes_latex = (
-            "% Supplementary Notes\n"
-            + note_setup
-            + convert_markdown_to_latex(notes_content, is_supplementary=True, citation_style=citation_style)
-        )
+        notes_latex = "% Supplementary Notes\n" + note_setup + convert_markdown_to_latex(notes_content, **options)
 
     if sections["figures"]:
         # Process figures section with special handling for section headers
@@ -216,16 +229,20 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
         # Convert section headers to regular LaTeX sections
         figures_content = re.sub(r"^## (.+)$", r"\\section*{\1}", figures_content, flags=re.MULTILINE)
 
-        figures_latex = "% Supplementary Figures\n\n" + convert_markdown_to_latex(
-            figures_content, is_supplementary=True, citation_style=citation_style
-        )
+        figures_latex = "% Supplementary Figures\n\n" + convert_markdown_to_latex(figures_content, **options)
 
     # Combine sections in the order the markdown gives them (tables, notes, figures when unstated)
     parts = {"tables": tables_latex, "notes": notes_latex, "figures": figures_latex}
     order = sections.get("order") or []
     order = order + [k for k in ("tables", "notes", "figures") if k not in order]
-    supplementary_latex = "\n".join(parts[k] for k in order)
-    if opening_latex:
+    contents_latex = ""
+    if one_per_page:
+        supplementary_latex, contents_latex = arrange_supplement(
+            {"opening": opening_latex, **parts}, order, sections["titles"]
+        )
+    else:
+        supplementary_latex = "\n".join(parts[k] for k in order)
+    if opening_latex and not one_per_page:
         supplementary_latex = f"{opening_latex}\n\n{supplementary_latex}"
 
     # Set up supplementary figure and table environment and numbering
@@ -240,6 +257,8 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
 \\setcounter{stable}{0}
 
 """
+    if one_per_page:
+        supplementary_setup += "\\rxivoneperpage\n\n"
 
     # Process the LaTeX to convert figure environments to sfigure environments
     # Replace \begin{figure} with \begin{sfigure} and \end{figure} with \end{sfigure}
@@ -282,7 +301,7 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
     # Generate cover page if yaml_metadata is provided
     cover_page_latex = ""
     if yaml_metadata:
-        cover_page_latex = generate_supplementary_cover_page(yaml_metadata)
+        cover_page_latex = generate_supplementary_cover_page(yaml_metadata, contents_latex)
 
     # Combine setup, cover page, and content
     final_latex = supplementary_setup + cover_page_latex + supplementary_latex
@@ -768,7 +787,7 @@ def process_template_replacements(template_content, yaml_metadata, article_md, o
     return template_content
 
 
-def parse_supplementary_sections(content):
+def parse_supplementary_sections(content, singular_titles=False):
     """Parse supplementary markdown content into separate sections.
 
     Separates content based on level 2 headers:
@@ -779,11 +798,16 @@ def parse_supplementary_sections(content):
     Whatever comes before the first of these headers, for example an introduction or
     a "## Supplementary Methods" section, is the opening.
 
+    Args:
+        content: The supplementary Markdown
+        singular_titles: Also take "## Supplementary Note", "Table" and "Figure" as headers
+
     Returns:
         dict: Dictionary with 'opening', 'tables', 'notes', and 'figures' keys, plus
-        'order', the section keys in the order their headers appear
+        'order', the section keys in the order their headers appear, and 'titles', their
+        headers as typed
     """
-    sections = {"opening": "", "tables": "", "notes": "", "figures": "", "order": []}
+    sections = {"opening": "", "tables": "", "notes": "", "figures": "", "order": [], "titles": {}}
 
     # Split content by lines
     lines = content.split("\n")
@@ -792,28 +816,31 @@ def parse_supplementary_sections(content):
 
     for line in lines:
         stripped = line.strip()
+        header = stripped
+        if singular_titles and re.fullmatch(r"## Supplementary (Table|Note|Figure)", stripped):
+            header += "s"
 
         # Check for section markers (level 2 headers)
-        if stripped.startswith("## Supplementary Tables"):
+        if header.startswith("## Supplementary Tables"):
             # Save previous section if exists
             if current_section and section_content:
-                sections[current_section] = "\n".join(section_content)
+                sections[current_section] += "\n".join([*section_content, ""])
             current_section = "tables"
             if "tables" not in sections["order"]:
                 sections["order"].append("tables")
             section_content = []
-        elif stripped.startswith("## Supplementary Notes"):
+        elif header.startswith("## Supplementary Notes"):
             # Save previous section if exists
             if current_section and section_content:
-                sections[current_section] = "\n".join(section_content)
+                sections[current_section] += "\n".join([*section_content, ""])
             current_section = "notes"
             if "notes" not in sections["order"]:
                 sections["order"].append("notes")
             section_content = []
-        elif stripped.startswith("## Supplementary Figures"):
+        elif header.startswith("## Supplementary Figures"):
             # Save previous section if exists
             if current_section and section_content:
-                sections[current_section] = "\n".join(section_content)
+                sections[current_section] += "\n".join([*section_content, ""])
             current_section = "figures"
             if "figures" not in sections["order"]:
                 sections["order"].append("figures")
@@ -822,9 +849,11 @@ def parse_supplementary_sections(content):
             # Add line to current section
             if current_section:
                 section_content.append(line)
+            continue
+        sections["titles"].setdefault(current_section, escape_prose(stripped.removeprefix("## ")))
 
     # Save the last section
     if current_section and section_content:
-        sections[current_section] = "\n".join(section_content)
+        sections[current_section] += "\n".join(section_content)
 
     return sections

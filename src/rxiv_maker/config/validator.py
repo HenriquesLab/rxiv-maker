@@ -18,6 +18,7 @@ import yaml
 
 from ..core.cache.advanced_cache import AdvancedCache
 from ..core.error_codes import ErrorCode, create_validation_error
+from ..processors.supplement_layout import SUPPLEMENT_LAYOUTS
 
 logger = logging.getLogger(__name__)
 
@@ -389,6 +390,7 @@ class ConfigValidator:
                             {"type": "integer", "minimum": 1, "maximum": 4},
                         ]
                     },
+                    "supplement_layout": {"type": "string", "enum": list(SUPPLEMENT_LAYOUTS)},
                     "bibliography": {"type": "string"},
                     "citation_style": {"type": "string", "enum": ["numbered", "author-date"]},
                     "bibliography_author_format": {

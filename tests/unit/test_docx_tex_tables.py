@@ -157,19 +157,56 @@ class TestBlocksThatTypesetNothing:
     @pytest.mark.parametrize(
         "code",
         [
-            pytest.param("\\begin{center}\nKites\n\\end{center}", id="environment"),
+            pytest.param("\\begin{quote}\nKites\n\\end{quote}", id="environment"),
             pytest.param("\\newcommand{\\kite}{Kite}\n\\kite{} and bell", id="macro and its use"),
             pytest.param("\\def\\show#1{\\textbf{#1}}\n\\show{Kites}", id="helper that prints"),
             pytest.param("\\def\\sign#1{\\gdef\\kite{#1}}\n\\sign{Kite}{and bell}", id="words after a helper"),
             pytest.param("\\setlength{\\parindent}{0pt}\nKites fly.", id="setting and words"),
             pytest.param("\\clearpage\n{\\small Kites}", id="group"),
-            pytest.param("\\newpage\n\\{\\}", id="printed braces"),
             pytest.param("\\twocolumn[Kites]\n\\clearpage", id="wide heading"),
         ],
     )
     def test_block_with_content_is_still_listed(self, code):
         listing = "[LaTeX Content] (See PDF for proper rendering)"
         assert _word_content(f"Before.\n\n{{{{tex:\n{code}\n}}}}\n\nAfter.\n") == ["Before.", listing, code, "After."]
+
+    @pytest.mark.parametrize(
+        ("code", "shown"),
+        [
+            pytest.param("\\begin{center}\nKites\n\\end{center}", ["Kites"], id="centred"),
+            pytest.param("\\newpage\n\\{\\}", ["\\{\\}"], id="printed braces"),
+            pytest.param("\\clearpage\\section*{Kites}\nThey fly.", ["Kites", "They fly."], id="heading"),
+            pytest.param("\\textbf{Red \\emph{kites}} at 5~m, 10\\%.", ["Red kites at 5\u00a0m, 10%."], id="text"),
+        ],
+    )
+    def test_block_with_only_text_becomes_text(self, code, shown):
+        processed = MarkdownPreprocessor().process(f"Before.\n\n{{{{tex:\n{code}\n}}}}\n", target_format="docx")
+        sections = DocxContentProcessor().parse(processed, {})["sections"][1:]
+        words = ["".join(run["text"] for run in s["runs"]) if "runs" in s else s["text"] for s in sections]
+        assert words == shown
+
+    def test_inline_reference_and_citation(self):
+        markdown = (
+            "See {{tex:Table~\\ref{stable:kites}}} and {{tex:\\cite{kite2020,bell2021}}}, not `{{tex:\\ref{fig:a}}}`."
+        )
+        processed = MarkdownPreprocessor().process(markdown, target_format="docx")
+        assert processed.split() == "See @stable:kites and [@kite2020;@bell2021], not `{{tex:\\ref{fig:a}}}`.".split()
+
+    def test_italics_in_bold_header(self):
+        sections = DocxContentProcessor().parse("| **A *red* kite** |\n|---|\n| One |\n\nA **big *red* kite**.\n", {})[
+            "sections"
+        ]
+        assert [(run["text"], run["bold"], run["italic"]) for run in sections[1]["runs"]][1:4] == [
+            ("big ", True, False),
+            ("red", True, True),
+            (" kite", True, False),
+        ]
+
+    def test_table_attributes_do_not_reach_word(self):
+        markdown = '| A |\n|---|\n| 1 |\n\n{#stable:kites widths="1" fontsize="8"} **Kites.** Made up.\n'
+        table = DocxContentProcessor().parse(markdown, {})["sections"][0]
+        assert (table["label"], table["caption"]) == ("stable:kites", "**Kites.** Made up.")
+        assert LabelExtractor().extract_supplementary_table_labels(markdown) == {"kites": 1}
 
     def test_example_in_a_code_listing_is_kept(self):
         example = "{{tex:\n\\newcommand{\\kite}{Kite}\n\\setlength{\\parindent}{0pt}\n}}"

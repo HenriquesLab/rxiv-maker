@@ -374,6 +374,103 @@
   \end{sidewaystable}%
 }
 
+%% Supplement with one figure or table per page (supplement_layout: "one_per_page" in
+%% 00_CONFIG.yml). Nothing here applies until \rxivoneperpage is called.
+\newsavebox{\rxiv@elementbox}
+\newlength{\rxiv@elementheight}
+\newlength{\rxiv@room}
+
+% Collect a figure or table in a box: {caption type}{counter}{width}
+\newcommand{\rxiv@beginelement}[3]{%
+  \par
+  \stepcounter{#2}%
+  \edef\rxiv@elementname{#1 \csname the#2\endcsname}%
+  \begin{lrbox}{\rxiv@elementbox}\begin{minipage}{#3}%
+  \captionsetup{type=#1}%
+  \expandafter\def\csname the#1\endcsname{\csname the#2\endcsname}%
+  \phantomsection
+  \edef\@currentlabel{\csname the#2\endcsname}%
+  \label{rxivsi:#2:\arabic{#2}}%
+  \rxiv@opentable
+}
+
+% Light lines with room between them and the text
+\newcommand{\rxiv@opentable}{%
+  \renewcommand{\arraystretch}{1.25}%
+  \setlength{\tabcolsep}{3pt}%
+  \def\hline{\noalign{{\color{black!35}\hrule height 0.3pt}}}%
+}
+
+% Close the box, turn it by {angle}, shrink it if it is too large, and centre it
+\newcommand{\rxiv@endelement}[1]{%
+  \end{minipage}\end{lrbox}%
+  \ifnum#1=\z@\else
+    \sbox{\rxiv@elementbox}{\rotatebox{#1}{\usebox{\rxiv@elementbox}}}%
+  \fi
+  \par\penalty\@M % brings \pagetotal up to date
+  \setlength{\rxiv@elementheight}{\dimexpr\ht\rxiv@elementbox+\dp\rxiv@elementbox\relax}%
+  \setlength{\rxiv@room}{\textheight}%
+  \ifdim\pagetotal>\z@ % a heading stands above
+    \addtolength{\rxiv@room}{-\dimexpr\pagetotal+\pagedepth\relax}%
+    \ifdim0.85\rxiv@elementheight>\rxiv@room
+      \clearpage
+      \setlength{\rxiv@room}{\textheight}%
+    \fi
+  \fi
+  \ifdim\rxiv@elementheight>\rxiv@room
+    \sbox{\rxiv@elementbox}{\resizebox*{!}{\rxiv@room}{\usebox{\rxiv@elementbox}}}%
+  \fi
+  \ifdim\wd\rxiv@elementbox>\textwidth
+    \sbox{\rxiv@elementbox}{\resizebox{\textwidth}{!}{\usebox{\rxiv@elementbox}}}%
+  \fi
+  % The build reads this line from the log and warns
+  \ifdim\dimexpr\ht\rxiv@elementbox+\dp\rxiv@elementbox\relax<0.85\rxiv@elementheight
+    \typeout{rxiv-maker: \rxiv@elementname\space printed at
+      \the\numexpr100*\dimexpr\ht\rxiv@elementbox+\dp\rxiv@elementbox\relax/\rxiv@elementheight\relax\space percent}%
+  \fi
+  % A box of exactly this height, because \vspace*{\fill} would add one \topskip
+  \nointerlineskip
+  \vbox to\rxiv@room{\vfil\hbox to\textwidth{\hss\usebox{\rxiv@elementbox}\hss}\vfil}%
+  \clearpage
+}
+
+\newcommand{\rxivoneperpage}{%
+  \raggedbottom
+  \renewenvironment{sfigure}[1][]{\rxiv@beginelement{figure}{sfigure}{\textwidth}}{\rxiv@endelement{0}}%
+  \renewenvironment{sfigure*}[1][]{\rxiv@beginelement{figure}{sfigure}{\textwidth}}{\rxiv@endelement{0}}%
+  \renewenvironment{stable}[1][]{\rxiv@beginelement{table}{stable}{\textwidth}}{\rxiv@endelement{0}}%
+  \renewenvironment{stable*}[1][]{\rxiv@beginelement{table}{stable}{\textwidth}}{\rxiv@endelement{0}}%
+  \renewenvironment{ssidewaystable}[1][]{\rxiv@beginelement{table}{stable}{\textheight}}{\rxiv@endelement{90}}%
+  \newenvironment{ssidewaysfigure}[1][]{\rxiv@beginelement{figure}{sfigure}{\textheight}}{\rxiv@endelement{90}}%
+  % A table without a caption has no number and stays in the text
+  \newenvironment{rxivuncaptioned}[1][]%
+    {\begin{center}\begin{minipage}{\linewidth}\rxiv@opentable}{\end{minipage}\end{center}}%
+  \renewcommand{\suppnotesection}[1]{%
+    \par\if@nobreak\else\addvspace{10pt}\fi
+    \refstepcounter{subsection}\label{rxivsi:note:\arabic{subsection}}%
+    {\noindent\sffamily\bfseries\thesubsection. ##1\par}%
+    \nobreak\vspace{2pt}\@afterheading
+  }%
+}
+
+\newcommand{\rxivsupplementsection}[1]{\clearpage\section*{#1}}
+\newcommand{\rxivsupplementnotes}[1]{%
+  \clearpage\twocolumn
+  \clubpenalty\@M \@clubpenalty\@M \widowpenalty\@M
+  \section*{#1}%
+}
+
+% Contents list on the cover
+\newenvironment{rxivcontents}%
+  {\par\parskip\z@\sffamily\fontsize{9}{13}\selectfont}%
+  {\par\vspace{2cm}}
+\newcommand{\rxivcontentsheading}[1]{\par\addvspace{8pt}{\noindent\bfseries#1\par}\nobreak\vspace{2pt}}
+% {label}{"Figure~", "Table~" or nothing}{title}
+\newcommand{\rxivcontentsline}[3]{%
+  \noindent\makebox[70pt][l]{\hyperref[#1]{#2\ref*{#1}}}%
+  \parbox[t]{0.72\textwidth}{\raggedright#3\strut}\hfill\pageref{#1}\par
+}
+
 %% Core document functionality packages
 \RequirePackage{listings}   % Code formatting (arXiv compatible replacement for minted)
 \RequirePackage{pdfpages}   % Document assembly

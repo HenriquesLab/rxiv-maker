@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     pass
 
+from .text_formatters import BOLD_CONSTRAINED_PATTERN, ITALIC_CONSTRAINED_PATTERN
 from .types import LatexContent, MarkdownContent
 
 
@@ -29,7 +30,7 @@ def process_supplementary_notes(content: LatexContent) -> LatexContent:
     """
     # Handle markdown format {#snote:id} **Title**
     # This runs before text formatting, so we expect markdown format
-    pattern = r"\{#snote:([^}]+)\}\s*\*\*([^*]+)\*\*"
+    pattern = r"\{#snote:([^}]+)\}\s*" + BOLD_CONSTRAINED_PATTERN.pattern
 
     # Find all matches first and store them
     matches = re.findall(pattern, content, flags=re.MULTILINE)
@@ -44,7 +45,7 @@ def process_supplementary_notes(content: LatexContent) -> LatexContent:
 
     for i, (snote_id, title) in enumerate(matches):
         snote_id = snote_id.strip()
-        title = title.strip()
+        title = ITALIC_CONSTRAINED_PATTERN.sub(r"\\textit{\1}", title.strip())
 
         # Use the provided snote_id as the reference label
         ref_label = f"snote:{snote_id}"

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..converters.comment_processor import filter_latex_comments
+from ..converters.md2tex import _protect_tex_blocks
 from ..converters.python_executor import PythonExecutor, get_python_executor
 from ..core.logging_config import get_logger
 
@@ -104,6 +105,52 @@ def _typesets_nothing(code: str) -> bool:
     for macro in silent_macros:
         code = re.sub(macro, "", code)
     return not code.strip()
+
+
+_LATEX_TEXT = [
+    (r"\\(?:sub)?section\*?\{([^{}]*)\}", r"\n\n## \1\n\n"),
+    (r"\\textbf\{([^{}]*)\}", r"**\1**"),
+    (r"\\(?:textit|emph)\{([^{}]*)\}", r"*\1*"),
+    (r"\\textsuperscript\{([^{}]*)\}", r"^\1^"),
+    (r"\\textsubscript\{([^{}]*)\}", r"~\1~"),
+]
+
+
+def _latex_text_to_markdown(code: str) -> str | None:
+    r"""Turn LaTeX that holds only text, references and citations into Markdown.
+
+    ``Table~\ref{stable:kites}`` becomes ``@stable:kites``, which the Word export numbers.
+
+    Returns:
+        The Markdown, or None if the code holds anything that has no simple equivalent
+    """
+    text = filter_latex_comments(code).strip()
+    text = re.sub(r"\\(?:begin|end)\{(?:center|flushleft|flushright)\}|\\par\b|\\\\(?![A-Za-z])", "\n\n", text)
+    text = re.sub(r"\\[vh]space\*?\{[^{}]*\}", " ", text)
+    text = re.sub(r"\\(?:clearpage|newpage|noindent|centering|raggedright|(?:small|med|big)skip)\b", "", text)
+    # The word in front goes, because the reference brings its own
+    text = re.sub(
+        r"(?:\b(?:(?:Supplementary|Supp?\.)[~ ])?(?:Figure|Fig\.|Table|Note|Equation|Eq\.)[~ ])?"
+        r"\\ref\{((?:fig|sfig|table|stable|eq|snote|svideo):[\w-]+)\}",
+        r"@\1",
+        text,
+    )
+    text = re.sub(
+        r"[~ ]?\\cite[pt]?\{([^{}]+)\}",
+        lambda cited: " [" + ";".join(f"@{key.strip()}" for key in cited[1].split(",")) + "]",
+        text,
+    )
+    text = re.sub(r"(?<!\\)~", "\u00a0", text)
+    previous = None
+    while text != previous:
+        previous = text
+        for pattern, markdown in _LATEX_TEXT:
+            text = re.sub(pattern, markdown, text)
+    # Maths stays as it is, and so do escaped characters such as \%
+    outside_maths = re.sub(r"(?<!\\)\$[^$]+\$|\\[%&#_${}]", "", text)
+    if re.search(r"[\\{}&]", outside_maths) or not text.strip():
+        return None
+    return text
 
 
 def _is_in_code_listing(markdown: str, position: int) -> bool:
@@ -271,7 +318,8 @@ class MarkdownPreprocessor:
 
         For DOCX, we can't execute raw LaTeX, so we keep the block visible
         with a note indicating it cannot be converted. A block that typesets
-        nothing is left out.
+        nothing is left out, and one that holds only text, references and citations
+        becomes Markdown.
 
         Args:
             markdown: Markdown content
@@ -280,6 +328,11 @@ class MarkdownPreprocessor:
             Markdown with {{tex:...}} blocks replaced with formatted notes
         """
         markdown = self._drop_silent_tex_blocks(markdown)
+
+        markdown, blocks = _protect_tex_blocks(markdown)
+        for placeholder, block in blocks.items():
+            text = _latex_text_to_markdown(block[len("{{tex:") : -len("}}")])
+            markdown = markdown.replace(placeholder, block if text is None else text)
 
         # Pattern to match {{tex: ... }} blocks
         # Only match {{tex: at start of line to avoid matching inline mentions in backticks
