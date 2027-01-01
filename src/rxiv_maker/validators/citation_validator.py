@@ -5,6 +5,7 @@ import re
 from typing import Any, Dict
 
 try:
+    from ..converters.md2tex import _protect_tex_blocks
     from ..core.error_codes import ErrorCode, create_validation_error
     from ..processors.yaml_processor import extract_yaml_metadata, get_doi_validation_setting
     from ..utils.file_helpers import find_manuscript_md
@@ -12,6 +13,7 @@ try:
     from .doi_validator import DOIValidator
 except ImportError:
     # Fallback for script execution
+    from ..converters.md2tex import _protect_tex_blocks
     from ..core.error_codes import ErrorCode, create_validation_error
     from ..processors.yaml_processor import extract_yaml_metadata, get_doi_validation_setting
     from ..utils.file_helpers import find_manuscript_md
@@ -240,6 +242,11 @@ class CitationValidator(BaseValidator):
                 )
             )
             return errors
+
+        # An @ in LaTeX code, such as \@captype, is no citation. Keep the line numbers.
+        content, tex_blocks = _protect_tex_blocks(content)
+        for placeholder, block in tex_blocks.items():
+            content = content.replace(placeholder, "\n" * block.count("\n"))
 
         lines = content.split("\n")
         in_code_block = False

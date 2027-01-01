@@ -32,6 +32,9 @@ class ReferenceValidator(BaseValidator):
         "supplementary_video_label": re.compile(r"\{#svideo:([a-zA-Z0-9_:-]+)([^}]*)\}"),
     }
 
+    # Label of a figure, table, equation or note written in LaTeX
+    LATEX_LABEL = re.compile(r"\\label\{((?:fig|sfig|table|stable|eq|snote|svideo):[a-zA-Z0-9_:-]+)\}")
+
     def __init__(self, manuscript_path: str):
         """Initialize reference validator.
 
@@ -48,6 +51,7 @@ class ReferenceValidator(BaseValidator):
             "snote": {},
             "svideo": {},
         }
+        self.latex_labels: set[str] = set()
         self.referenced_labels: dict[str, list[dict[str, Any]]] = {
             "fig": [],
             "sfig": [],
@@ -111,6 +115,7 @@ class ReferenceValidator(BaseValidator):
             )
             return errors
 
+        self.latex_labels.update(self.LATEX_LABEL.findall(content))
         lines = content.split("\n")
 
         for line_num, line in enumerate(lines, 1):
@@ -231,7 +236,7 @@ class ReferenceValidator(BaseValidator):
         for ref_type, references in self.referenced_labels.items():
             for ref in references:
                 label_id = ref["label"]
-                if label_id not in self.defined_labels[ref_type]:
+                if label_id not in self.defined_labels[ref_type] and f"{ref_type}:{label_id}" not in self.latex_labels:
                     # Check if it might be in the wrong category
                     suggestion = self._suggest_correct_reference_type(label_id, ref_type)
 

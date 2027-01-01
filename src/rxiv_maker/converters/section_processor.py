@@ -130,7 +130,7 @@ def map_section_title_to_key(title: SectionTitle) -> SectionKey:
         return "manuscript_preparation"
     elif "author contribution" in title_lower or "contribution" in title_lower:
         return "author_contributions"
-    elif "acknowledgement" in title_lower or "acknowledge" in title_lower:
+    elif "acknowledg" in title_lower:  # Acknowledgements and Acknowledgments
         return "acknowledgements"
     elif "funding" in title_lower or "financial support" in title_lower or "grant" in title_lower:
         return "funding"

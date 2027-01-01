@@ -96,7 +96,8 @@ class LabelExtractor:
         # mixed documents). Deduplication keeps the first occurrence, so a table labelled
         # in both forms is counted once, at the position it first appears.
         labels = [
-            m.group(1) or m.group(2) for m in re.finditer(r"\\label\{stable:([\w-]+)\}|\{#stable:([\w-]+)\}", content)
+            m.group(1) or m.group(2)
+            for m in re.finditer(r"\\label\{stable:([\w-]+)\}|\{#stable:([\w-]+)(?:\s[^}]*)?\}", content)
         ]
         seen = set()
         unique_labels = [label for label in labels if not (label in seen or seen.add(label))]

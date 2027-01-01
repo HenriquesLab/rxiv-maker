@@ -20,6 +20,7 @@ Installation, the first-manuscript tutorial, the user guide, CLI reference, and 
 Specialised references that complement the website:
 
 - **[Figures Guide](figures-guide.md)**: automated figure generation from Python/R scripts
+- **[Supplement Layout](supplement-layout.md)**: one figure or table per page with a contents list, and column widths and type size of tables
 - **[Citations and DOIs](citations-and-dois.md)**: bibliography management and DOI resolution
 - **[Change Tracking](change-tracking.md)**: visual diff between manuscript versions
 - **[Containers](containers.md)**: Docker/Podman usage via docker-rxiv-maker

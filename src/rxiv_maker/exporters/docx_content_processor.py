@@ -7,6 +7,7 @@ DOCX generation with python-docx.
 import re
 from typing import Any, Dict, List, Optional
 
+from ..converters.text_formatters import BOLD_CONSTRAINED_PATTERN
 from ..utils.comment_filter import is_metadata_comment
 
 # Numeric-style LaTeX citation commands (natbib/biblatex), each a backslash
@@ -173,7 +174,7 @@ class DocxContentProcessor:
             # the real caption lives inside a following {{tex}} block). Captions that
             # directly follow a Markdown table are consumed by _parse_table instead, so
             # anything reaching here is an orphaned caption that would otherwise leak.
-            table_caption_match = re.match(r"^%?\{#(stable|table):([\w-]+)\}\s*(.+)$", line.strip())
+            table_caption_match = re.match(r"^%?\{#(stable|table):([\w-]+)(?:\s[^}]*)?\}\s*(.+)$", line.strip())
             if table_caption_match:
                 sections.append(
                     {
@@ -451,7 +452,7 @@ class DocxContentProcessor:
             r"|(<<XREF:(\w+)>>([^<]+)<</XREF>>)"  # Cross-reference with type
             r"|(<!--\s*(.+?)\s*-->)"  # HTML comments (inline)
             r"|(\[([^\]]+)\]\(([^)]+)\))"  # Markdown link [text](url) (before citations)
-            r"|(\*\*([^*]+)\*\*)"  # Bold
+            rf"|({BOLD_CONSTRAINED_PATTERN.pattern})"  # Bold, which may hold *italics*
             r"|(__([^_]+)__)"  # Underline with double underscores (must come before single underscore)
             r"|(\*([^*]+)\*)"  # Italic with asterisks
             r"|(_([^_]+)_)"  # Italic with underscores
@@ -799,7 +800,7 @@ class DocxContentProcessor:
             caption_line = lines[i].strip()
             # Match {#stable:label} Caption or {#table:label} Caption
             # Allow hyphens and underscores in label names (e.g., "tool-comparison")
-            caption_match = re.match(r"^\{#(stable|table):([\w-]+)\}\s*(.+)$", caption_line)
+            caption_match = re.match(r"^\{#(stable|table):([\w-]+)(?:\s[^}]*)?\}\s*(.+)$", caption_line)
             if caption_match:
                 label = f"{caption_match.group(1)}:{caption_match.group(2)}"
                 caption = caption_match.group(3).strip()

@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from .text_formatters import BOLD_CONSTRAINED_PATTERN
 from .types import (
     FigureAttributes,
     FigureId,
@@ -219,7 +220,7 @@ def create_latex_figure_environment(
     # singlecol_floatpage deprecated after visual spec update; kept for backward compat (ignored)
 
     # ---------- caption markdown -> LaTeX ----------
-    processed_caption = re.sub(r"\*\*([^*]+)\*\*", r"\\textbf{\1}", caption)
+    processed_caption = BOLD_CONSTRAINED_PATTERN.sub(r"\\textbf{\1}", caption)
     processed_caption = re.sub(r"\*([^*]+)\*", r"\\textit{\1}", processed_caption)
     # A line that starts with % is left as a comment later on. On the last line that
     # would also comment out the closing brace of the caption, so escape it there.

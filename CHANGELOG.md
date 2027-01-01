@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.0] - 2027-01-01
+
+### Added
+- `supplement_layout: "one_per_page"` in `00_CONFIG.yml` gives each supplementary
+  figure and table a page of its own, centred. Figures come first, then tables,
+  then notes in two columns, each group under its heading, and the cover lists
+  them with page numbers and links. An element taller than its page is shrunk to
+  fit together with its caption. The default, `"flow"`, keeps the layout of
+  earlier versions. See `docs/supplement-layout.md`.
+- `widths` and `fontsize` set the column widths and type size of a Markdown table,
+  as in `{#stable:kites widths="2 1 40pt" fontsize="7.5"} **Kites.**`.
+- The build warns when a figure or table is taller than its page. Its caption and
+  last rows used to disappear without a word.
+
+### Fixed
+- An `@` in a `{{tex: ...}}` block, such as `\@captype`, is no longer reported as an
+  undefined citation.
+- `@stable:x` and other references to a `\label` in a `{{tex: ...}}` block pass
+  validation.
+- `@snote:x` and `@svideo:x` in a table caption print as references.
+- Italics inside bold text no longer print their asterisks, in text, table cells,
+  captions, note titles and the Word file.
+- A `{{tex: ...}}` block that holds only text, references and citations prints as text
+  in the Word file. `{{tex:\ref{stable:x}}}` used to print as code. Blocks with other
+  LaTeX still show as a listing.
+- In the Word file, a table with settings such as `rotate=90` keeps its caption and
+  number.
+- `rxiv validate` no longer reads the LaTeX log of a build that is older than the
+  manuscript.
+- A supplementary section whose heading appears twice keeps the text of both parts.
+- `## Acknowledgments`, the American spelling, is placed with the back matter like
+  `## Acknowledgements`. It used to print after the introduction (#335).
+
 ## [1.25.7] - 2026-12-31
 
 ### Fixed

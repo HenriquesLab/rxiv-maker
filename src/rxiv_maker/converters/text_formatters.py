@@ -35,7 +35,8 @@ ITALIC_PATTERN = re.compile(r"\*(.+?)\*")
 UNDERLINE_PATTERN = re.compile(r"__([^_\n]*(?:_[^_\n]*)*?)__")
 
 # Bold/italic patterns with constraints
-BOLD_CONSTRAINED_PATTERN = re.compile(r"\*\*([^*]+)\*\*")
+# Bold text may hold *italics*
+BOLD_CONSTRAINED_PATTERN = re.compile(r"\*\*((?:[^*]|\*[^*\s](?:[^*]*[^*\s])?\*)+)\*\*")
 ITALIC_CONSTRAINED_PATTERN = re.compile(r"(?<!\*)\*([^*]+?)\*(?!\*)")
 
 # Header patterns

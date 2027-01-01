@@ -16,6 +16,11 @@ Comprehensive manuscript for testing figure positioning functionality including:
 
 This manuscript was created to address and test fixes for issues reported by users, particularly Guillaume's figure positioning problems.
 
+### `supplement-layout/`
+Made-up manuscript for `supplement_layout: "one_per_page"`: figures and tables that are
+small, taller than their page, turned or written in LaTeX, and notes in two columns.
+Its README lists what each page should show.
+
 ## Usage
 
 These manuscripts are integrated into the test suite via:

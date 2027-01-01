@@ -30,7 +30,7 @@ import re
 
 from .citation_processor import convert_citations_to_latex
 from .math_processor import protect_math_expressions, restore_math_expressions
-from .text_formatters import escape_unescaped
+from .text_formatters import BOLD_CONSTRAINED_PATTERN, escape_unescaped
 from .types import (
     LatexContent,
     MarkdownContent,
@@ -45,6 +45,7 @@ def convert_tables_to_latex(
     protected_backtick_content: ProtectedContent | None = None,
     is_supplementary: bool = False,
     citation_style: str = "numbered",
+    side_rules: bool = True,
 ) -> LatexContent:
     r"""Convert markdown tables to LaTeX table environments.
 
@@ -53,6 +54,7 @@ def convert_tables_to_latex(
         protected_backtick_content: Dict of protected backtick content
         is_supplementary: If True, enables supplementary content processing
         citation_style: Citation style to use ("numbered" or "author-date")
+        side_rules: Draw vertical lines beside the columns
 
     Returns:
         Text with tables converted to LaTeX format
@@ -143,7 +145,7 @@ def convert_tables_to_latex(
                     result_lines.pop()  # Remove caption line
 
             # Check for new format table caption after the table
-            new_format_caption, table_id, rotation_angle, lines_to_skip = _parse_table_caption(lines, i)
+            new_format_caption, table_id, rotation_angle, lines_to_skip, attributes = _parse_table_caption(lines, i)
             if new_format_caption and lines_to_skip:
                 i += lines_to_skip  # Skip blank lines, comments, and caption line
 
@@ -158,6 +160,9 @@ def convert_tables_to_latex(
                 rotation_angle,
                 is_supplementary,
                 citation_style,
+                side_rules,
+                attributes.get("widths"),
+                attributes.get("fontsize"),
             )
             result_lines.extend(latex_table.split("\n"))
 
@@ -186,6 +191,38 @@ def _cleanup_double_escaping(text: str) -> str:
     return text
 
 
+def _columns_from_widths(widths: str, num_cols: int) -> tuple[list[str], bool] | None:
+    """Turn the widths attribute of a table into LaTeX columns.
+
+    Args:
+        widths: One entry per column, as "2 1 1" (shares of the free width) or "2 1 40pt" (with fixed ones)
+        num_cols: Number of columns of the table
+
+    Returns:
+        The columns and whether any of them shares the free width, or None if the attribute cannot be used
+    """
+    entries = re.split(r"[\s,]+", widths.strip())
+    shares = [float(entry) for entry in entries if re.fullmatch(r"\d+(?:\.\d+)?", entry)]
+    fixed = [entry for entry in entries if re.fullmatch(r"\d+(?:\.\d+)?(?:pt|mm|cm|in|em|ex)", entry)]
+    if len(entries) != num_cols or len(shares) + len(fixed) != num_cols or 0 in shares:
+        from ..core.logging_config import get_logger
+
+        get_logger().warning(
+            f'Table widths "{widths}" are left out: they need one number above 0, or one length such as 40pt, '
+            f"for each of the {num_cols} columns"
+        )
+        return None
+    columns = []
+    for entry in entries:
+        if entry in fixed:
+            columns.append(rf">{{\raggedright\arraybackslash}}p{{{entry}}}")
+        else:
+            # tabularx needs factors that add up to the number of its X columns
+            factor = float(entry) * len(shares) / sum(shares)
+            columns.append(rf">{{\hsize={factor:.4f}\hsize\linewidth=\hsize\raggedright\arraybackslash}}X")
+    return columns, bool(shares)
+
+
 def generate_latex_table(
     headers: TableHeaders,
     data_rows: TableData,
@@ -196,6 +233,9 @@ def generate_latex_table(
     rotation_angle: int | None = None,
     is_supplementary: bool = False,
     citation_style: str = "numbered",
+    side_rules: bool = True,
+    widths: str | None = None,
+    fontsize: str | None = None,
 ) -> LatexContent:
     """Generate LaTeX table from headers and data rows.
 
@@ -211,6 +251,9 @@ def generate_latex_table(
         rotation_angle: Optional rotation angle for table
         is_supplementary: Whether this is a supplementary table
         citation_style: Citation style to use ("numbered" or "author-date")
+        side_rules: Draw vertical lines beside the columns
+        widths: Optional column widths, such as "2 1 1" or "2 1 40pt"
+        fontsize: Optional type size in points
 
     Returns:
         Complete LaTeX table environment as string
@@ -257,6 +300,17 @@ def generate_latex_table(
     else:
         # Use regular column specification (all left-aligned with borders)
         col_spec = "|" + "l|" * num_cols
+
+    if widths and (columns := _columns_from_widths(widths, num_cols)):
+        col_spec = "|" + "|".join(columns[0]) + "|"
+        # Shares need the full width; fixed widths alone make a table of their own width
+        use_tabularx = columns[1]
+        width = "double"
+    if not side_rules:
+        # Cells end at a white edge here, so text is ragged as in the columns with set widths
+        if not widths:
+            col_spec = col_spec.replace("X", r">{\raggedright\arraybackslash}X")
+        col_spec = "@{}" + col_spec.replace("|", "") + "@{}"
 
     # Format headers
     formatted_headers: list[str] = []
@@ -325,10 +379,15 @@ def generate_latex_table(
     if use_rotatebox:
         latex_lines.append(f"\\rotatebox{{{rotation_angle}}}{{%")
 
+    if fontsize:
+        latex_lines.append(f"\\fontsize{{{fontsize}}}{{{float(fontsize) * 1.2:.1f}}}\\selectfont")
+
     # Add tabular environment
     if use_tabularx:
         # Use smaller font for wide tables to improve fit
-        if num_cols >= 5:
+        if fontsize:
+            pass
+        elif num_cols >= 5:
             latex_lines.append("\\footnotesize")  # Smaller font for wide tables
         else:
             latex_lines.append("\\small")  # Standard small font
@@ -705,7 +764,7 @@ def _apply_formatting_outside_texttt(text: str) -> str:
             if part.startswith("\\texttt{"):
                 result.append(part)
             else:
-                part = re.sub(r"\*\*([^*]+)\*\*", r"\\textbf{\1}", part)
+                part = BOLD_CONSTRAINED_PATTERN.sub(r"\\textbf{\1}", part)
                 result.append(part)
         return "".join(result)
 
@@ -854,13 +913,17 @@ def _is_table_row(line: str) -> bool:
     return "|" in line and line.startswith("|") and line.endswith("|")
 
 
-def _parse_table_caption(lines: list[str], i: int) -> tuple[str | None, str | None, int | None, int | None]:
+def _parse_table_caption(
+    lines: list[str], i: int
+) -> tuple[str | None, str | None, int | None, int | None, dict[str, str]]:
     """Parse table caption in new format after table.
 
     Returns:
-        tuple of (caption, table_id, rotation_angle, lines_to_skip)
-        lines_to_skip indicates how many lines after position i should be skipped
+        tuple of (caption, table_id, rotation_angle, lines_to_skip, attributes)
+        lines_to_skip indicates how many lines after position i should be skipped,
+        attributes holds the widths and fontsize of the table if they are given
     """
+    attributes: dict[str, str] = {}
     new_format_caption = None
     table_id = None
     rotation_angle = None
@@ -893,9 +956,15 @@ def _parse_table_caption(lines: list[str], i: int) -> tuple[str | None, str | No
                     rotation_match = re.search(r"rotate=(\d+)", attributes_str)
                     if rotation_match:
                         rotation_angle = int(rotation_match.group(1))
+                    if widths_match := re.search(r"""widths=(?:"([^"]*)"|'([^']*)'|(\S+))""", attributes_str):
+                        attributes["widths"] = next(filter(None, widths_match.groups()), "")
+                    if size_match := re.search(
+                        r"""fontsize=["']?(\d+(?:\.\d+)?)(?:pt)?["']?(?=\s|$)""", attributes_str
+                    ):
+                        attributes["fontsize"] = size_match.group(1)
 
                 # Process caption text to handle markdown formatting
-                new_format_caption = re.sub(r"\*\*([^*]+)\*\*", r"\\textbf{\1}", caption_text)
+                new_format_caption = BOLD_CONSTRAINED_PATTERN.sub(r"\\textbf{\1}", caption_text)
                 new_format_caption = re.sub(r"\*([^*]+)\*", r"\\textit{\1}", new_format_caption)
 
                 # Convert cross-references (figures, tables, equations) in caption
@@ -903,10 +972,14 @@ def _parse_table_caption(lines: list[str], i: int) -> tuple[str | None, str | No
                     convert_equation_references_to_latex,
                     convert_figure_references_to_latex,
                 )
+                from .supplementary_note_processor import process_supplementary_note_references
+                from .supplementary_video_processor import process_supplementary_video_references
 
                 new_format_caption = convert_figure_references_to_latex(new_format_caption)
                 new_format_caption = convert_table_references_to_latex(new_format_caption)
                 new_format_caption = convert_equation_references_to_latex(new_format_caption)
+                new_format_caption = process_supplementary_note_references(new_format_caption)
+                new_format_caption = process_supplementary_video_references(new_format_caption)
 
                 # Return how many lines to skip (all lines from i to caption, inclusive)
                 lines_to_skip = offset + 1
@@ -915,7 +988,7 @@ def _parse_table_caption(lines: list[str], i: int) -> tuple[str | None, str | No
             # Found a non-blank, non-comment, non-caption line - stop searching
             break
 
-    return new_format_caption, table_id, rotation_angle, lines_to_skip
+    return new_format_caption, table_id, rotation_angle, lines_to_skip, attributes
 
 
 def _split_table_row_respecting_backticks(row: str) -> list[str]:

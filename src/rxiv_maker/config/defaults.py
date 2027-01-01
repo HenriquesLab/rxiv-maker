@@ -35,6 +35,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     # Methods section placement
     # Options: "inline" (or 1), "after_results" (or 2), "after_bibliography" (or 3)
     "methods_placement": "after_bibliography",
+    # Supplement layout
+    # Options: "flow", "one_per_page" (each figure and table on its own page, with a contents list)
+    "supplement_layout": "flow",
     # Acknowledgment
     "acknowledge_rxiv_maker": True,
 }
