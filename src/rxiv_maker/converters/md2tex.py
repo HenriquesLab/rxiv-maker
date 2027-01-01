@@ -58,6 +58,7 @@ def convert_markdown_to_latex(
     is_supplementary: bool = False,
     citation_style: str = "numbered",
     table_side_rules: bool = True,
+    video_pages: bool = False,
 ) -> LatexContent:
     r"""Convert basic markdown formatting to LaTeX.
 
@@ -70,6 +71,7 @@ def convert_markdown_to_latex(
         is_supplementary: If True, adds \newpage after figures and tables
         citation_style: Citation style to use ("numbered" or "author-date")
         table_side_rules: If False, Markdown tables get no vertical lines
+        video_pages: If True, each supplementary video gets a page of its own
 
     Returns:
         LaTeX formatted content
@@ -177,7 +179,7 @@ def convert_markdown_to_latex(
     # Process supplementary videos BEFORE figures so the still image is not
     # turned into a numbered figure float (only for supplementary content)
     if is_supplementary:
-        content = process_supplementary_videos(content)
+        content = process_supplementary_videos(content, video_pages, citation_style)
 
     # Convert figures BEFORE headers to avoid conflicts
     content = convert_figures_to_latex(content, is_supplementary)

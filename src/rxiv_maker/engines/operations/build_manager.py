@@ -508,7 +508,7 @@ class BuildManager:
                 "WARNING",
             )
         for name, percent in dict.fromkeys(
-            re.findall(r"rxiv-maker: ((?:figure|table) \S+) printed at (\d+) percent", log_text)
+            re.findall(r"rxiv-maker: ((?:figure|video|table) \S+) printed at (\d+) percent", log_text)
         ):
             self.log(
                 f"Supplementary {name} is too large for its page and is printed at {percent}% of its size. "

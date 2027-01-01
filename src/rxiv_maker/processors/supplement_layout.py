@@ -1,7 +1,7 @@
-r"""Supplement with one figure or table per page (``supplement_layout: "one_per_page"``).
+r"""Supplement with one figure, video or table per page (``supplement_layout: "one_per_page"``).
 
 This module puts the supplement in order and writes the contents list of its cover. The
-LaTeX that gives each figure and table its page is in ``rxiv_maker_style.cls``, behind
+LaTeX that gives each of them its page is in ``rxiv_maker_style.cls``, behind
 ``\rxivoneperpage``.
 """
 
@@ -11,6 +11,7 @@ SUPPLEMENT_LAYOUTS = ("flow", "one_per_page")
 
 DEFAULT_TITLES = {
     "figures": "Supplementary Figures",
+    "videos": "Supplementary Videos",
     "tables": "Supplementary Tables",
     "notes": "Supplementary Notes",
 }
@@ -18,7 +19,7 @@ DEFAULT_TITLES = {
 # Code listings come first, so that an example inside one is never taken for a real figure or table
 _ELEMENT = re.compile(
     r"\\begin\{(?P<listing>lstlisting|verbatim)\}.*?\\end\{(?P=listing)\}"
-    r"|\\begin\{(?P<env>s(?:sideways)?(?P<kind>figure|table)\*?)\}.*?\\end\{(?P=env)\}",
+    r"|\\begin\{(?P<env>s(?:sideways)?(?P<kind>figure|table|video)\*?)\}.*?\\end\{(?P=env)\}",
     flags=re.DOTALL,
 )
 
@@ -55,20 +56,23 @@ def _first_sentence(text: str) -> str:
 
 
 def caption_title(element: str) -> str | None:
-    r"""Return the title of a figure or table for the contents list.
+    r"""Return the title of a figure, video or table for the contents list.
 
     The title is the bold start of the caption, or its first sentence when the caption
     starts otherwise. The short form in ``\caption[short]{...}`` wins over both, and an
-    empty one, as in a continued legend, keeps the element out of the list.
+    empty one, as in a continued legend, keeps the element out of the list. The title of a
+    video stands alone in \suppvideo{...}.
 
     Returns:
         The title, "" for an element to leave out, or None if there is no caption
     """
-    caption = re.search(r"\\caption\s*(?:\[([^\]]*)\]\s*)?(?=\{)", element)
+    caption = re.search(r"\\(?:caption|(?P<video>suppvideo))\s*(?:\[([^\]]*)\]\s*)?(?=\{)", element)
     if not caption:
         return None
-    if caption.group(1) is not None:
-        title = caption.group(1)
+    if caption["video"]:
+        title = _group(element, caption.end())
+    elif caption.group(2) is not None:
+        title = caption.group(2)
     else:
         text = _group(element, caption.end()).strip()
         # A bold panel letter, such as "a)", is not part of the title
@@ -80,7 +84,7 @@ def caption_title(element: str) -> str | None:
 
 
 def _take_elements(latex: str, taken: dict[str, list[str]]) -> str:
-    """Move the figures and tables with a caption out of a text and return what is left."""
+    """Move the figures, videos and tables with a caption out of a text and return what is left."""
 
     def take(match: re.Match[str]) -> str:
         if match["listing"] or caption_title(match.group()) is None:
@@ -112,13 +116,13 @@ def _is_blank(latex: str) -> bool:
 
 
 def arrange_supplement(parts: dict[str, str], order: list[str], titles: dict[str, str]) -> tuple[str, str]:
-    """Put figures, then tables, then notes, and list them.
+    """Put figures, then videos, then tables, then notes, and list them.
 
-    A figure or table that stands in a note, or before the first section, moves to the
-    figures or tables. The source order decides the numbers.
+    A figure, video or table that stands in a note, or before the first section, moves to
+    the section of its kind. The source order decides the numbers.
 
     Args:
-        parts: LaTeX of "opening", "figures", "tables" and "notes"
+        parts: LaTeX of "opening", "figures", "videos", "tables" and "notes"
         order: The sections in the order of the Markdown file
         titles: Headings of the sections as typed
 
@@ -128,7 +132,7 @@ def arrange_supplement(parts: dict[str, str], order: list[str], titles: dict[str
     parts = {name: _number_as_supplementary(latex) for name, latex in parts.items()}
     # Without a paragraph end here, the ragged caption would also push the table to the left
     parts = {name: re.sub(r"\\raggedright(?=\s*\\caption)", r"\\par\\raggedright", s) for name, s in parts.items()}
-    blocks: dict[str, list[str]] = {"figures": [], "tables": []}
+    blocks: dict[str, list[str]] = {"figures": [], "videos": [], "tables": []}
     texts = {"opening": "", "notes": ""}
     for name in ["opening", *order]:
         if name in texts:
@@ -148,8 +152,8 @@ def arrange_supplement(parts: dict[str, str], order: list[str], titles: dict[str
 
     # A table can stand among the figures, so the rows are collected over the whole text
     text = "\n\n".join(body)
-    rows: dict[str, list[str]] = {"figures": [], "tables": [], "notes": []}
-    numbers = {"figure": 0, "table": 0}
+    rows: dict[str, list[str]] = {"figures": [], "videos": [], "tables": [], "notes": []}
+    numbers = {"figure": 0, "video": 0, "table": 0}
     for element in _ELEMENT.finditer(text):
         if element["listing"]:
             continue

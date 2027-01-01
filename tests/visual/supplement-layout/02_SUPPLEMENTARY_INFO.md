@@ -45,6 +45,16 @@
 ![A small figure](FIGURES/SFigure__shapes.py)
 {#sfig:small width="0.5"} **A small figure.** It stands in the middle of its page.
 
+## Supplementary Videos
+
+These videos do not exist. This paragraph stays above the first one.
+
+![A kite on a short string](FIGURES/SFigure__shapes.pdf)
+{#svideo:short width="\linewidth" url="https://example.com/kite"} **A kite on a short string.** The still and this legend stand in the middle of the page.
+
+![A kite on a long string](FIGURES/SFigure__shapes.pdf)
+{#svideo:long width="0.5\linewidth"} **A kite on a long string.** A small still; see @svideo:short.
+
 ## Supplementary Tables
 
 | **Kite** | **Shape** | **String (m)** | **Remarks on *each* flight** |
