@@ -161,7 +161,7 @@ class TestOnePage:
     @pytest.mark.parametrize("layout", ["flow", "one_per_page"])
     def test_video_legend_converts_citations_and_references(self, build_tex, layout):
         tex = build_tex(
-            "## Supplementary Videos\n\n{#svideo:a} **Kites.** From [@kite2020;@wind2021] and \\cite{old2019}; "
+            "## Supplementary Videos\n\n{#svideo:a} **Kites [@title2022].** From [@kite2020;@wind2021] and \\cite{old2019}; "
             "see @sfig:kites, @stable:kites, @snote:wind and @svideo:a. Write to a@example.com.\n",
             supplement_layout=layout,
         )
@@ -170,6 +170,9 @@ class TestOnePage:
             assert f"\\ref{{{label}}}" in tex
             assert f"@{label}" not in tex
         assert "a@example.com" in tex
+        assert "\\suppvideo{Kites \\cite{title2022}.}" in tex
+        if layout == "one_per_page":
+            assert "{Video~}{Kites}" in tex
 
     def test_flow_keeps_videos_in_the_section_above(self, build_tex):
         tex = build_tex(SUPPLEMENT + VIDEOS)

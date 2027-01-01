@@ -127,7 +127,7 @@ def process_supplementary_videos(
         image_path = match.group(1) or ""
         svideo_id = match.group(2).strip()
         attrs = match.group(3) or ""
-        title = match.group(4)
+        title = _convert_references(match.group(4), citation_style)
         description = _convert_references(match.group(5) or "", citation_style)
 
         placeholder = f"XXSVIDEOPROTECTEDXX{counter}XXENDXX"
