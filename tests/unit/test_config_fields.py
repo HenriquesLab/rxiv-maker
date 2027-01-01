@@ -34,7 +34,7 @@ def write_manuscript(path, config):
     return main
 
 
-def test_older_names_reach_the_pdf(tmp_path):
+def test_old_names_reach_the_pdf(tmp_path):
     metadata = extract_yaml_metadata(str(write_manuscript(tmp_path, OLD_NAMES)))
 
     tex = generate_authors_and_affiliations(metadata)
@@ -44,7 +44,7 @@ def test_older_names_reach_the_pdf(tmp_path):
     assert "alice@example.com" in generate_corresponding_authors(metadata)
 
 
-def test_older_names_reach_the_biorxiv_export(tmp_path):
+def test_old_names_reach_the_biorxiv_export(tmp_path):
     write_manuscript(tmp_path, OLD_NAMES)
 
     config = ConfigManager(tmp_path).load_config(tmp_path / "00_CONFIG.yml")
