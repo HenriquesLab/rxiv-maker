@@ -41,7 +41,7 @@ def test_old_names_reach_the_pdf(tmp_path):
     assert "\\affil[1]{Institute of Strings}" in tex
     assert "\\affil[2]{Department of Kites, Lisbon}" in tex
     assert "\\author[1,2]{Bob Jones}" in tex
-    assert "alice@example.com" in generate_corresponding_authors(metadata)
+    assert r"alice\at example.com" in generate_corresponding_authors(metadata)
 
 
 def test_old_names_reach_the_biorxiv_export(tmp_path):
