@@ -374,13 +374,13 @@
   \end{sidewaystable}%
 }
 
-%% Supplement with one figure or table per page (supplement_layout: "one_per_page" in
+%% Supplement with one figure, video or table per page (supplement_layout: "one_per_page" in
 %% 00_CONFIG.yml). Nothing here applies until \rxivoneperpage is called.
 \newsavebox{\rxiv@elementbox}
 \newlength{\rxiv@elementheight}
 \newlength{\rxiv@room}
 
-% Collect a figure or table in a box: {caption type}{counter}{width}
+% Collect a figure, video or table in a box: {caption type}{counter}{width}
 \newcommand{\rxiv@beginelement}[3]{%
   \par
   \stepcounter{#2}%
@@ -442,6 +442,8 @@
   \renewenvironment{stable*}[1][]{\rxiv@beginelement{table}{stable}{\textwidth}}{\rxiv@endelement{0}}%
   \renewenvironment{ssidewaystable}[1][]{\rxiv@beginelement{table}{stable}{\textheight}}{\rxiv@endelement{90}}%
   \newenvironment{ssidewaysfigure}[1][]{\rxiv@beginelement{figure}{sfigure}{\textheight}}{\rxiv@endelement{90}}%
+  \newenvironment{svideo}{\rxiv@beginelement{video}{svideo}{\textwidth}}{\rxiv@endelement{0}}%
+  \renewcommand{\suppvideo}[1]{\par\noindent\textbf{Sup. Video \thesvideo. ##1}}% svideo has counted it
   % A table without a caption has no number and stays in the text
   \newenvironment{rxivuncaptioned}[1][]%
     {\begin{center}\begin{minipage}{\linewidth}\rxiv@opentable}{\end{minipage}\end{center}}%
@@ -465,7 +467,7 @@
   {\par\parskip\z@\sffamily\fontsize{9}{13}\selectfont}%
   {\par\vspace{2cm}}
 \newcommand{\rxivcontentsheading}[1]{\par\addvspace{8pt}{\noindent\bfseries#1\par}\nobreak\vspace{2pt}}
-% {label}{"Figure~", "Table~" or nothing}{title}
+% {label}{"Figure~", "Video~", "Table~" or nothing}{title}
 \newcommand{\rxivcontentsline}[3]{%
   \noindent\makebox[70pt][l]{\hyperref[#1]{#2\ref*{#1}}}%
   \parbox[t]{0.72\textwidth}{\raggedright#3\strut}\hfill\pageref{#1}\par

@@ -60,6 +60,17 @@ A & B
 {#sfig:kites} **Kites.** Made up.
 """
 
+VIDEOS = """
+## Supplementary Videos
+
+Words above the first video.
+
+![Kites](FIGURES/kites.pdf)
+{#svideo:rise url="https://example.com/rise"} **Kites rise. Strings hold.** Made up.
+
+{#svideo:fall} **Kites fall.** No still.
+"""
+
 
 @pytest.fixture
 def build_tex(tmp_path):
@@ -116,6 +127,56 @@ class TestOnePage:
             "\\rxivcontentsline{rxivsi:note:1}{}{Wind and \\textit{red} kites}",
         ]
 
+    def test_videos_stand_between_figures_and_tables(self, build_tex):
+        tex = build_tex(SUPPLEMENT + VIDEOS, supplement_layout="one_per_page")
+        places = [
+            tex.index(text)
+            for text in (
+                "\\label{sfig:kites}",
+                "\\rxivsupplementsection{Supplementary Videos}\n",
+                "Words above the first video.",
+                "\\label{svideo:rise}",
+                "\\label{svideo:fall}",
+                "\\rxivsupplementsection{Supplementary Tables}",
+            )
+        ]
+        assert places == sorted(places)
+        assert tex.count("\\begin{svideo}") == 2
+        assert (
+            "\\rxivcontentsline{rxivsi:sfigure:1}{Figure~}{Kites}\n"
+            "\\rxivcontentsheading{Supplementary Videos}\n"
+            "\\rxivcontentsline{rxivsi:svideo:1}{Video~}{Kites rise. Strings hold}\n"
+            "\\rxivcontentsline{rxivsi:svideo:2}{Video~}{Kites fall}\n"
+            "\\rxivcontentsheading{Supplementary Tables}\n"
+        ) in tex
+
+    def test_video_in_a_note_moves_to_the_videos(self, build_tex):
+        tex = build_tex(
+            "## Supplementary Notes\n\n{#snote:a} **Note**\n\nWords.\n\n{#svideo:fall} **Kites fall.** Made up.\n",
+            supplement_layout="one_per_page",
+        )
+        assert tex.index("\\rxivsupplementsection{Supplementary Videos}") < tex.index("\\label{svideo:fall}")
+        assert tex.index("\\label{svideo:fall}") < tex.index("Words.")
+
+    @pytest.mark.parametrize("layout", ["flow", "one_per_page"])
+    def test_video_legend_converts_citations_and_references(self, build_tex, layout):
+        tex = build_tex(
+            "## Supplementary Videos\n\n{#svideo:a} **Kites.** From [@kite2020;@wind2021] and \\cite{old2019}; "
+            "see @sfig:kites, @stable:kites, @snote:wind and @svideo:a. Write to a@example.com.\n",
+            supplement_layout=layout,
+        )
+        assert "\\cite{kite2020,wind2021} and \\cite{old2019}" in tex
+        for label in ("sfig:kites", "stable:kites", "snote:wind", "svideo:a"):
+            assert f"\\ref{{{label}}}" in tex
+            assert f"@{label}" not in tex
+        assert "a@example.com" in tex
+
+    def test_flow_keeps_videos_in_the_section_above(self, build_tex):
+        tex = build_tex(SUPPLEMENT + VIDEOS)
+        assert "{svideo}" not in tex
+        assert tex.index("\\label{sfig:kites}") < tex.index("\\section*{Supplementary Videos}")
+        assert "\\needspace{0.5\\textheight}" in tex
+
     def test_table_without_caption_stays_in_its_note(self, build_tex):
         note = build_tex(supplement_layout="one_per_page").split("The wind blew.")[1]
         assert "\\begin{rxivuncaptioned}" in note and "stable" not in note
@@ -170,7 +231,8 @@ class TestOnePage:
             + full_page
             + table.replace("LABEL", "turned rotate=90")
             + "## Supplementary Figures"
-            + tail,
+            + tail
+            + VIDEOS,
             supplement_layout="one_per_page",
         )
         shutil.copy(Path(__file__).parents[2] / "src/tex/style/rxiv_maker_style.cls", tmp_path)
@@ -195,12 +257,15 @@ class TestOnePage:
         )
         assert pages == {
             "sfigure:1": "2",
-            **{f"stable:{number}": str(number + 2) for number in range(1, 7)},
-            "note:1": "9",
+            "svideo:1": "3",
+            "svideo:2": "4",
+            **{f"stable:{number}": str(number + 4) for number in range(1, 7)},
+            "note:1": "11",
         }
+        assert re.search(r"newlabel\{svideo:fall\}\{\{2\}\{4\}", (tmp_path / "kites.aux").read_text())
         assert "rxiv-maker: table S4 printed at" in log
         assert "rxiv-maker: table S5 printed at" not in log
-        assert "Output written on kites.pdf (9 pages" in log
+        assert "Output written on kites.pdf (11 pages" in log
 
 
 class TestTableAttributes:

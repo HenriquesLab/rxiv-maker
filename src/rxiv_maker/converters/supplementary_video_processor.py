@@ -17,13 +17,17 @@ with ``@svideo:id`` (rendered as "Supplementary Video N").
 
 import re
 
+from .citation_processor import process_citations_in_text
+from .figure_processor import convert_equation_references_to_latex, convert_figure_references_to_latex
+from .supplementary_note_processor import process_supplementary_note_references
+from .table_processor import convert_table_references_to_latex
 from .types import LatexContent
 
 # Block: optional image line, then `{#svideo:id ...attrs} **Title.** Description`.
 # The whole block (image + title + the rest of the caption line) is captured and
 # wrapped in an unbreakable minipage, so a still is never split from its caption
-# across a page. The caption text is therefore emitted verbatim (not re-run
-# through the Markdown formatters); video legends are plain prose.
+# across a page. Only citations and cross-references are converted in the caption;
+# the rest is emitted verbatim (not re-run through the Markdown formatters).
 _SVIDEO_PATTERN = re.compile(
     r"(?:!\[[^\]]*\]\(([^)]+)\)[ \t]*\r?\n[ \t]*)?"  # group 1: optional image path
     r"\{#svideo:([\w-]+)([^}]*)\}[ \t]*"  # group 2: id, group 3: raw attrs
@@ -39,7 +43,9 @@ _WIDTH_ATTR = re.compile(r"""width\s*=\s*["']?([^"'\s}]+)""")
 _svideo_replacements: dict[str, str] = {}
 
 
-def _build_latex(image_path: str, svideo_id: str, attrs: str, title: str, description: str = "") -> str:
+def _build_latex(
+    image_path: str, svideo_id: str, attrs: str, title: str, description: str = "", own_page: bool = False
+) -> str:
     """Build the LaTeX for one supplementary video block."""
     url_match = _URL_ATTR.search(attrs)
     width_match = _WIDTH_ATTR.search(attrs)
@@ -65,6 +71,8 @@ def _build_latex(image_path: str, svideo_id: str, attrs: str, title: str, descri
     parts.append("{\\svideocaptionfont\\raggedright " + caption + "\\par}")
 
     body = "\n".join(parts)
+    if own_page:
+        return "\\begin{svideo}\n" + body + "\n\\end{svideo}"
 
     # Keep the block in place (right after the "Supplementary Videos" heading,
     # not floated away) while never splitting the still from its caption and
@@ -78,7 +86,22 @@ def _build_latex(image_path: str, svideo_id: str, attrs: str, title: str, descri
     return body
 
 
-def process_supplementary_videos(content: LatexContent) -> LatexContent:
+def _convert_references(text: str, citation_style: str) -> LatexContent:
+    """Convert cross-references, then citations, in the order body text uses."""
+    for convert in (
+        convert_figure_references_to_latex,
+        convert_equation_references_to_latex,
+        convert_table_references_to_latex,
+        process_supplementary_note_references,
+        process_supplementary_video_references,
+    ):
+        text = convert(text)
+    return process_citations_in_text(text, citation_style)
+
+
+def process_supplementary_videos(
+    content: LatexContent, own_page: bool = False, citation_style: str = "numbered"
+) -> LatexContent:
     """Convert supplementary video blocks to protected LaTeX placeholders.
 
     Must run BEFORE figure conversion so the still image is not turned into a
@@ -88,6 +111,8 @@ def process_supplementary_videos(content: LatexContent) -> LatexContent:
 
     Args:
         content: The markdown content to process.
+        own_page: Use the svideo environment, which gives each video its page.
+        citation_style: Citation style to use ("numbered" or "author-date").
 
     Returns:
         Content with supplementary video blocks replaced by placeholders.
@@ -103,10 +128,10 @@ def process_supplementary_videos(content: LatexContent) -> LatexContent:
         svideo_id = match.group(2).strip()
         attrs = match.group(3) or ""
         title = match.group(4)
-        description = match.group(5) or ""
+        description = _convert_references(match.group(5) or "", citation_style)
 
         placeholder = f"XXSVIDEOPROTECTEDXX{counter}XXENDXX"
-        _svideo_replacements[placeholder] = _build_latex(image_path, svideo_id, attrs, title, description)
+        _svideo_replacements[placeholder] = _build_latex(image_path, svideo_id, attrs, title, description, own_page)
         counter += 1
         return placeholder
 

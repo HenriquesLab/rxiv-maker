@@ -177,7 +177,7 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
 
     # Parse and separate content into sections
     one_per_page = wants_one_per_page(yaml_metadata)
-    sections = parse_supplementary_sections(remove_yaml_header(supplementary_content), singular_titles=one_per_page)
+    sections = parse_supplementary_sections(remove_yaml_header(supplementary_content), one_per_page=one_per_page)
 
     # Get citation style from metadata (default to "numbered")
     citation_style = yaml_metadata.get("citation_style", "numbered") if yaml_metadata else "numbered"
@@ -187,13 +187,19 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
         r"^# Supplementary Information[ \t]*$", "", sections["opening"], flags=re.MULTILINE | re.IGNORECASE
     )
     opening = re.sub(r"^## (.+)$", r"\\section*{\1}", opening, flags=re.MULTILINE)
-    options = {"is_supplementary": True, "citation_style": citation_style, "table_side_rules": not one_per_page}
+    options = {
+        "is_supplementary": True,
+        "citation_style": citation_style,
+        "table_side_rules": not one_per_page,
+        "video_pages": one_per_page,
+    }
     opening_latex = convert_markdown_to_latex(opening, **options).strip()
 
     # Convert each section to LaTeX separately
     tables_latex = ""
     notes_latex = ""
     figures_latex = ""
+    videos_latex = ""
 
     if sections["tables"]:
         # Process tables section with special handling for section headers
@@ -231,6 +237,10 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
 
         figures_latex = "% Supplementary Figures\n\n" + convert_markdown_to_latex(figures_content, **options)
 
+    if sections["videos"]:
+        videos_content = re.sub(r"^## (.+)$", r"\\section*{\1}", sections["videos"], flags=re.MULTILINE)
+        videos_latex = "% Supplementary Videos\n\n" + convert_markdown_to_latex(videos_content, **options)
+
     # Combine sections in the order the markdown gives them (tables, notes, figures when unstated)
     parts = {"tables": tables_latex, "notes": notes_latex, "figures": figures_latex}
     order = sections.get("order") or []
@@ -238,7 +248,7 @@ def generate_supplementary_tex(output_dir, yaml_metadata=None, manuscript_path=N
     contents_latex = ""
     if one_per_page:
         supplementary_latex, contents_latex = arrange_supplement(
-            {"opening": opening_latex, **parts}, order, sections["titles"]
+            {"opening": opening_latex, "videos": videos_latex, **parts}, order, sections["titles"]
         )
     else:
         supplementary_latex = "\n".join(parts[k] for k in order)
@@ -787,7 +797,7 @@ def process_template_replacements(template_content, yaml_metadata, article_md, o
     return template_content
 
 
-def parse_supplementary_sections(content, singular_titles=False):
+def parse_supplementary_sections(content, one_per_page=False):
     """Parse supplementary markdown content into separate sections.
 
     Separates content based on level 2 headers:
@@ -800,14 +810,15 @@ def parse_supplementary_sections(content, singular_titles=False):
 
     Args:
         content: The supplementary Markdown
-        singular_titles: Also take "## Supplementary Note", "Table" and "Figure" as headers
+        one_per_page: Also take "## Supplementary Videos" as a header, and all headers in the
+            singular. Otherwise the videos are part of the section above them
 
     Returns:
-        dict: Dictionary with 'opening', 'tables', 'notes', and 'figures' keys, plus
+        dict: Dictionary with 'opening', 'tables', 'notes', 'figures' and 'videos' keys, plus
         'order', the section keys in the order their headers appear, and 'titles', their
         headers as typed
     """
-    sections = {"opening": "", "tables": "", "notes": "", "figures": "", "order": [], "titles": {}}
+    sections = {"opening": "", "tables": "", "notes": "", "figures": "", "videos": "", "order": [], "titles": {}}
 
     # Split content by lines
     lines = content.split("\n")
@@ -817,7 +828,7 @@ def parse_supplementary_sections(content, singular_titles=False):
     for line in lines:
         stripped = line.strip()
         header = stripped
-        if singular_titles and re.fullmatch(r"## Supplementary (Table|Note|Figure)", stripped):
+        if one_per_page and re.fullmatch(r"## Supplementary (Table|Note|Figure|Video)", stripped):
             header += "s"
 
         # Check for section markers (level 2 headers)
@@ -844,6 +855,14 @@ def parse_supplementary_sections(content, singular_titles=False):
             current_section = "figures"
             if "figures" not in sections["order"]:
                 sections["order"].append("figures")
+            section_content = []
+        elif one_per_page and header.startswith("## Supplementary Videos"):
+            # Save previous section if exists
+            if current_section and section_content:
+                sections[current_section] += "\n".join([*section_content, ""])
+            current_section = "videos"
+            if "videos" not in sections["order"]:
+                sections["order"].append("videos")
             section_content = []
         else:
             # Add line to current section

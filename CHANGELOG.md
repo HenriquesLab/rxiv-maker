@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.27.0] - 2027-01-01
+
+### Added
+- With `supplement_layout: "one_per_page"`, each supplementary video has a centred page of
+  its own and a line in the contents list on the cover. `## Supplementary Videos` is a
+  section of its own, between the figures and the tables. LaTeX typed around the videos to
+  get this layout, such as `{{tex:\vspace*{\fill}}}`, must be removed.
+
+### Fixed
+- Citations such as `[@key]` and references such as `@sfig:id` work in the legends of
+  supplementary videos. They used to print as typed.
+
 ## [1.26.1] - 2027-01-01
 
 ### Fixed
