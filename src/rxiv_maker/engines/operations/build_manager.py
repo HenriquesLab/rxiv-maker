@@ -348,6 +348,7 @@ class BuildManager:
             # Extract YAML metadata from the manuscript
             manuscript_md = find_manuscript_md(str(self.path_manager.manuscript_path))
             yaml_metadata = extract_yaml_metadata(str(manuscript_md))
+            self._warn_about_ignored_fields(manuscript_md)
 
             # Inject rxiv-maker citation if acknowledgment is enabled
             try:
@@ -468,6 +469,14 @@ class BuildManager:
             if self.performance_tracker:
                 self.performance_tracker.end_operation("latex_compilation", metadata={"error": str(e)})
             return False
+
+    def _warn_about_ignored_fields(self, manuscript_md) -> None:
+        """Name the fields of the configuration file that have no effect."""
+        from ...processors.yaml_processor import read_ignored_fields
+
+        ignored = read_ignored_fields(manuscript_md)
+        if ignored:
+            self.log(f"Settings in 00_CONFIG.yml that have no effect: {', '.join(ignored)}", "WARNING")
 
     def _warn_about_lost_characters(self, log_file: Path) -> None:
         """Warn about characters that pdflatex left out of the PDF.

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.1] - 2027-01-01
+
+### Fixed
+- `rxiv init` writes `affiliations`. It used to write `affiliation`, which was
+  ignored, so the PDF of a new manuscript showed no affiliation.
+- The author fields `affiliation` and `corresponding`, and the affiliation fields
+  `id` and `name`, work as the website described them. They were ignored without a
+  message. `affiliations`, `corresponding_author`, `shortname` and `full_name`
+  remain the main names.
+- The configuration file of `rxiv init` lists the values that `methods_placement`
+  accepts. It used to offer `"inline"`, which is not one of them.
+
+### Added
+- `rxiv pdf` and `rxiv validate` name the settings in `00_CONFIG.yml` that have no
+  effect, such as `two_column` or `font_size`, and suggest the right name where there
+  is one. `validation`, `cache`, `figures.directory`, `figures.generate` and
+  `figures.formats` are among them, and `rxiv init` no longer offers them.
+
 ## [1.26.0] - 2027-01-01
 
 ### Added

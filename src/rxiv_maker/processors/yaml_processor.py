@@ -13,12 +13,16 @@ except ImportError:
 
 # Import configuration defaults
 try:
-    from ..config.defaults import get_config_with_defaults
+    from ..config.defaults import find_ignored_fields, get_config_with_defaults
 except ImportError:
     # Fallback if config module is not available
     def get_config_with_defaults(config):
         """Fallback function if defaults module is not available."""
         return config
+
+    def find_ignored_fields(user_config):
+        """Fallback function if defaults module is not available."""
+        return []
 
 
 # Import email processing utilities
@@ -94,6 +98,17 @@ def extract_abstract_from_markdown(md_file):
         print(f"Warning: Could not extract abstract from 01_MAIN.md: {e}")
 
     return None
+
+
+def read_ignored_fields(md_file):
+    """List the fields of the manuscript's 00_CONFIG.yml that have no effect."""
+    config_file = find_config_file(md_file)
+    if not config_file or not yaml:
+        return []
+    try:
+        return find_ignored_fields(yaml.safe_load(config_file.read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return []  # extract_yaml_metadata reports files that cannot be read
 
 
 def extract_yaml_metadata(md_file):

@@ -36,7 +36,7 @@ environment. See
 
 ## Performance Issues
 
-Slow builds are dominated by figure regeneration. During iteration use `rxiv pdf --skip-figures` (reuse cached figures) and `rxiv pdf --skip-validation`. Only large or high-DPI figures need regenerating each time.
+Slow builds are dominated by figure regeneration. `rxiv pdf` reuses the figures whose scripts have not changed. During iteration use `rxiv pdf --skip-validation`.
 
 ## Platform-Specific Problems
 
