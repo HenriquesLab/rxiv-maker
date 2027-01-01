@@ -73,6 +73,9 @@ def test_current_names_win_and_the_input_is_not_changed():
     assert config["authors"][0]["affiliations"] == ["X"]
     assert config["authors"][0]["corresponding_author"] is False
     assert config["authors"][1] == "Plain Name"
+
+    emptied = accept_field_variants({"authors": [{"name": "A", "affiliations": [], "affiliation": "Y"}]})
+    assert emptied["authors"][0]["affiliations"] == []
     assert yaml.safe_dump(user_config) == before
 
 

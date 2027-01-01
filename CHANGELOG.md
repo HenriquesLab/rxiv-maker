@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `id` and `name`, work as the website described them. They were ignored without a
   message. `affiliations`, `corresponding_author`, `shortname` and `full_name`
   remain the main names.
+- The configuration file of `rxiv init` lists the values that `methods_placement`
+  accepts. It used to offer `"inline"`, which is not one of them.
 
 ### Added
 - `rxiv pdf` and `rxiv validate` name the settings in `00_CONFIG.yml` that have no

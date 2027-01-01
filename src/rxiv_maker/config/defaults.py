@@ -33,7 +33,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "ttl_hours": 24,
     },
     # Methods section placement
-    # Options: "inline" (or 1), "after_results" (or 2), "after_bibliography" (or 3)
+    # Options: "after_intro" (or 1), "after_results" (or 2), "after_discussion" (or 3), "after_bibliography" (or 4)
     "methods_placement": "after_bibliography",
     # Supplement layout
     # Options: "flow", "one_per_page" (each figure and table on its own page, with a contents list)
@@ -119,7 +119,7 @@ def accept_field_variants(config: Dict[str, Any]) -> Dict[str, Any]:
                 author = dict(author)
                 if "corresponding" in author:
                     author.setdefault("corresponding_author", author["corresponding"])
-                value = author.get("affiliations") or author.get("affiliation")
+                value = author["affiliations"] if "affiliations" in author else author.get("affiliation")
                 if value is not None and not isinstance(value, list):
                     # "1,2" names two affiliations; "Department of Biology, Lisbon" is one
                     parts = [part.strip() for part in str(value).split(",")]

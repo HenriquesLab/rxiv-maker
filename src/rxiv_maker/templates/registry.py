@@ -145,7 +145,7 @@ citation_style: "numbered"
 # use_line_numbers: false
 # status: "draft"  # Adds a draft watermark
 #
-# methods_placement: "after_bibliography"  # Options: "inline", "after_results", "after_bibliography"
+# methods_placement: "after_bibliography"  # Options: "after_intro", "after_results", "after_discussion", "after_bibliography"
 # supplement_layout: "flow"  # Options: "flow", "one_per_page" (each figure and table on its own page)
 # acknowledge_rxiv_maker: true
 #
