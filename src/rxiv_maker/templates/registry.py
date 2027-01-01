@@ -116,7 +116,7 @@ class TemplateRegistry:
     def _get_default_config_template(self) -> str:
         """Get default configuration template."""
         return """# Manuscript Configuration
-# See https://github.com/HenriquesLab/rxiv-maker for full documentation
+# See https://rxiv-maker.henriqueslab.org/guides/configuration/ for all settings
 
 title: "{title}"
 
@@ -124,7 +124,7 @@ authors:
   - name: "{author_name}"
     email: "{author_email}"
     orcid: "{author_orcid}"
-    affiliation: "{author_affiliation}"
+    affiliations: ["{author_affiliation}"]
 
 keywords:
   - keyword1
@@ -135,23 +135,15 @@ keywords:
 citation_style: "numbered"
 
 # Note: Abstract is auto-extracted from ## Abstract section in 01_MAIN.md
-# Note: All other settings (figures, validation, cache, methods_placement) use sensible defaults
+# Note: All other settings (figures, methods_placement) use sensible defaults
 # Uncomment below to override defaults:
 #
 # figures:
-#   directory: "FIGURES"
-#   generate: true
-#   formats: ["png", "svg"]
 #   dependencies: ["matplotlib>=3.7"]  # Python packages your figure scripts import
 #
-# validation:
-#   enabled: true
-#   strict: false
-#   skip_doi_check: false
-#
-# cache:
-#   enabled: true
-#   ttl_hours: 24
+# enable_doi_validation: true
+# use_line_numbers: false
+# status: "draft"  # Adds a draft watermark
 #
 # methods_placement: "after_bibliography"  # Options: "inline", "after_results", "after_bibliography"
 # supplement_layout: "flow"  # Options: "flow", "one_per_page" (each figure and table on its own page)

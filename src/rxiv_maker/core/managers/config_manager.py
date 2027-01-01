@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
+from ...config.defaults import accept_field_variants
 from ...config.validator import ConfigValidator
 from ..error_codes import ErrorCode, create_validation_error
 
@@ -360,7 +361,7 @@ class ConfigManager:
                         "name": "Your Name",
                         "email": "your.email@example.com",
                         "orcid": "0000-0000-0000-0000",
-                        "affiliation": "Your Institution",
+                        "affiliations": ["Your Institution"],
                     }
                 ],
                 "abstract": "Your manuscript abstract goes here. Please provide a detailed summary of your research work, methodology, key findings, and conclusions. This abstract should be comprehensive enough to give readers a clear understanding of your research contribution and its significance to the field.",
@@ -400,7 +401,8 @@ class ConfigManager:
             else:
                 yaml_content = content
 
-            return yaml.safe_load(yaml_content)
+            config = yaml.safe_load(yaml_content)
+            return accept_field_variants(config) if isinstance(config, dict) else config
 
         except Exception as e:
             logger.debug(f"Error loading config file {config_path}: {e}")

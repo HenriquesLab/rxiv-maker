@@ -4,6 +4,7 @@ import os
 import re
 from typing import Any
 
+from ..processors.yaml_processor import read_ignored_fields
 from .base_validator import BaseValidator, ValidationLevel, ValidationResult
 
 
@@ -131,6 +132,17 @@ class SyntaxValidator(BaseValidator):
         # Validate title synchronization first
         title_errors = self._validate_title_sync()
         errors.extend(title_errors)
+
+        ignored = read_ignored_fields(os.path.join(self.manuscript_path, "01_MAIN.md"))
+        if ignored:
+            errors.append(
+                self._create_error(
+                    ValidationLevel.WARNING,
+                    f"Settings in 00_CONFIG.yml that have no effect: {', '.join(ignored)}",
+                    suggestion="See https://rxiv-maker.henriqueslab.org/guides/configuration/ for all settings",
+                    error_code="ignored_config_fields",
+                )
+            )
 
         # Process manuscript files
         files_to_check = [
