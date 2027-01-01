@@ -36,13 +36,13 @@
 
 ## Supplementary Figures
 
-![Shapes of the kites](FIGURES/SFigure__shapes.pdf)
+![Shapes of the kites](FIGURES/SFigure__shapes.py)
 {#sfig:shapes tex_position="!h" width="\textwidth"} **Shapes of the kites.** **a)** Height of three kites over time. **b)** The same kites in a stronger wind [@kite2020].
 
-![A tall figure](FIGURES/SFigure__tall.pdf)
+![A tall figure](FIGURES/SFigure__tall.py)
 {#sfig:tall width="\textwidth"} **A tall figure.** This figure and its legend are slightly taller than the page, so both are shrunk a little.
 
-![A small figure](FIGURES/SFigure__shapes.pdf)
+![A small figure](FIGURES/SFigure__shapes.py)
 {#sfig:small width="0.5"} **A small figure.** It stands in the middle of its page.
 
 ## Supplementary Tables
